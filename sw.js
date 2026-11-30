@@ -1,5 +1,5 @@
 // Service worker: houdt Klad offline bruikbaar. Verhoog VERSIE na elke wijziging.
-const VERSIE = "klad-v1";
+const VERSIE = "klad-v2";
 const BESTANDEN = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

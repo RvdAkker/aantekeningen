@@ -18,9 +18,11 @@ const BEWAARDAGEN = 30;
 // template   → Templater-commando "Create <template>" (Templater-instellingen › Template hotkeys);
 //              de notitietekst gaat mee als parameter "text", plus eventuele "extra"-parameters.
 // dagnotitie → elke regel wordt "- HH:mm: regel" onder de kop "kop" in de dagnotitie van vandaag.
-// notitie    → nieuw bestand in "map" (eerste regel = bestandsnaam, de rest = inhoud).
+// notitie    → nieuw bestand in "map" (eerste regel = bestandsnaam, de rest = inhoud),
+//              met onderaan een wikilink naar "link" (één naam of een lijst).
 const TEMPLATES = "x/0.templates/";
 const TAAK = TEMPLATES + "taken/✅ Taak.md";
+const REFERENTIES = "2. Kennis/1.🗄️referenties";
 const STANDAARD_ACTIES = [
   { groep: "Dagnotitie", naam: "Dankbaar", icoon: "❤️", soort: "dagnotitie", kop: "Vandaag ben ik dankbaar voor" },
   { groep: "Dagnotitie", naam: "Reflectie", icoon: "🟠", soort: "dagnotitie", kop: "Reflecties" },
@@ -39,6 +41,11 @@ const STANDAARD_ACTIES = [
   { groep: "Kennis", naam: "Boek", icoon: "📗", soort: "template", template: TEMPLATES + "📗 Boek.md" },
   { groep: "Kennis", naam: "Film/serie", icoon: "🎬", soort: "template", template: TEMPLATES + "🎬 Film, serie, docu of show.md" },
   { groep: "Kennis", naam: "Podcast", icoon: "🎙️", soort: "template", template: TEMPLATES + "🎙️ Podcast.md" },
+  { groep: "Ideeën", naam: "Goed idee", icoon: "💡", soort: "notitie", map: "1. Persoonlijk/6.💡ideeën", link: "⭕️ Bron - goedidee" },
+  { groep: "Ideeën", naam: "Uitspraak", icoon: "🗣️", soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - uitspraak" },
+  { groep: "Ideeën", naam: "Blogidee", icoon: "✍️", soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - blogidee" },
+  { groep: "Ideeën", naam: "6 word story", icoon: "6️⃣", soort: "notitie", map: REFERENTIES, link: "⭕️ Sixword" },
+  { groep: "Ideeën", naam: "Verlanglijst", icoon: "🎁", soort: "notitie", map: REFERENTIES, link: "⭕️ Verlanglijst" },
   { groep: "Overig", naam: "Droom", icoon: "💭", soort: "template", template: TEMPLATES + "💭 Droom.md" },
   { groep: "Overig", naam: "Naar + inbox", icoon: "📥", soort: "notitie", map: "+" },
 ];
@@ -191,7 +198,13 @@ const enc = encodeURIComponent;
 const twee = (g) => String(g).padStart(2, "0");
 const tijd = (d) => `${twee(d.getHours())}:${twee(d.getMinutes())}`;
 const stempel = (d) => `${d.getFullYear()}-${twee(d.getMonth() + 1)}-${twee(d.getDate())}, ${tijd(d)}:${twee(d.getSeconds())}`;
-const schoneNaam = (s) => s.replace(/^#+\s*/, "").replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+// Bestandsnaam = eerste regel zonder tekens die Obsidian of iOS niet toestaan, maximaal 200 bytes.
+function schoneNaam(s) {
+  let naam = s.replace(/^#+\s*/, "").replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim();
+  const bytes = new TextEncoder();
+  while (bytes.encode(naam).length > 200) naam = [...naam].slice(0, -1).join("").trim();
+  return naam;
+}
 
 function bouwUri(actie, tekst) {
   const basis = `obsidian://adv-uri?vault=${enc(instellingen.kluis)}`;
@@ -215,7 +228,13 @@ function bouwUri(actie, tekst) {
       const naam = schoneNaam(eerste) || `Klad ${stempel(nu).replace(/[,:]/g, "")}`;
       const map = (actie.map || "").replace(/^\/+|\/+$/g, "");
       const pad = `${map ? map + "/" : ""}${actie.voorvoegsel || ""}${naam}.md`;
-      const inhoud = `---\naangemaakt: ${stempel(nu)}\naangepast: ${stempel(nu)}\n---\n# ${eerste.trim()}\n${rest.join("\n").trim()}\n`;
+      const links = [].concat(actie.link || []).map((l) => `[[${l}]]`).join(" ");
+      const delen = [
+        `---\naangemaakt: ${stempel(nu)}\naangepast: ${stempel(nu)}\nstatus: aangemaakt\n---\n# ${eerste.trim()}`,
+        rest.join("\n").trim(),
+        links,
+      ];
+      const inhoud = delen.filter(Boolean).join("\n\n") + "\n";
       return `${basis}&filepath=${enc(pad)}&data=${enc(inhoud)}&mode=new`;
     }
     default:

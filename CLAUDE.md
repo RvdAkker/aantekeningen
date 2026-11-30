@@ -11,7 +11,11 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 ## Acties (`STANDAARD_ACTIES` in app.js, aan te passen via Instellingen)
 - `template`: `obsidian://adv-uri?vault=…&commandid=templater-obsidian:create-<pad>&text=<2x gecodeerd>` plus `extra`-parameters (bijv. `context`, `prio` voor taken). Het template moet in Templater › Template hotkeys staan met "create" aan.
 - `dagnotitie`: `daily=true&heading=<kop>&mode=append`, elke regel wordt `- HH:mm: regel`.
-- `notitie`: `filepath=<map>/<titel>.md&data=…&mode=new`.
+- `notitie`: `filepath=<map>/<titel>.md&data=…&mode=new`. Frontmatter `aangemaakt`/`aangepast`/`status: aangemaakt`, H1 = eerste regel, dan de rest, dan wikilink(s) uit `link`. Gebruikt voor + inbox, Goed idee (`1. Persoonlijk/6.💡ideeën`) en Uitspraak, Blogidee, 6 word story, Verlanglijst (`2. Kennis/1.🗄️referenties`).
+
+## Online
+- GitHub: RvdAkker/klad (openbaar), GitHub Pages vanaf `main`: https://rvdakker.github.io/klad/
+- `gh` en `git push` werken alleen buiten de sandbox (sleutelhanger).
 
 ## Templates in de kluis
 Templates in `x/0.templates/` (Persoon, Organisatie, Boek, Film, Podcast, Droom, taken/Taak, taken/Ooit-misschien) beginnen met het blok "Externe invoer via Advanced URI". Dat leest `text` (Klad/Drafts: eerste regel = titel, de rest = aantekeningen) of `naam` (Opdrachten-app). Zonder invoer stellen ze de gewone vragen.
