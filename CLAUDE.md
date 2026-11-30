@@ -12,17 +12,16 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - `template`: `obsidian://adv-uri?vault=…&commandid=templater-obsidian:create-<pad>&text=<2x gecodeerd>` plus `extra`-parameters (bijv. `context`, `prio` voor taken). Het template moet in Templater › Template hotkeys staan met "create" aan.
 - `dagnotitie`: `daily=true&heading=<kop>&mode=append`, elke regel wordt `- HH:mm: regel`.
 - `notitie`: `filepath=<map>/<titel>.md&data=…&mode=new`. Frontmatter `aangemaakt`/`aangepast`/`status: aangemaakt`, H1 = eerste regel, dan de rest, dan wikilink(s) uit `link`. Gebruikt voor + inbox, Goed idee (`1. Persoonlijk/6.💡ideeën`) en Uitspraak, Blogidee, 6 word story, Verlanglijst (`2. Kennis/1.🗄️referenties`).
+- `alleenIcoon: true`: opeenvolgende acties komen samen in een emoji-raster (tot 6 per rij, daarboven gelijk verdeeld: 8 → 2 × 4). Gebruikt bij dagnotitie, 👊💪👍, Kennis en Ideeën.
+- Instellingen bewaren de acties alleen als ze afwijken van `STANDAARD_ACTIES`; anders komen nieuwe standaardacties na een update vanzelf mee.
+- Kleuren volgen het takendashboard (accent #F26419, zie `:root` in style.css).
 
 ## Online
 - GitHub: RvdAkker/klad (openbaar), GitHub Pages vanaf `main`: https://rvdakker.github.io/klad/
 - `gh` en `git push` werken alleen buiten de sandbox (sleutelhanger).
 
-- `alleenIcoon: true`: opeenvolgende acties komen samen in een emoji-raster (tot 6 per rij, daarboven gelijk verdeeld: 8 → 2 × 4). Gebruikt bij dagnotitie, 👊💪👍, Kennis en Ideeën.
-- Instellingen bewaren de acties alleen als ze afwijken van `STANDAARD_ACTIES`; anders komen nieuwe standaardacties na een update vanzelf mee.
-- Kleuren volgen het takendashboard (accent #F26419, zie `:root` in style.css).
-
 ## Templates in de kluis
-Templates in `x/0.templates/` (Persoon, Organisatie, Boek, Film, Podcast, Droom, taken/Taak, taken/Ooit-misschien) beginnen met het blok "Externe invoer via Advanced URI". Dat leest `text` (Klad/Drafts: eerste regel = titel, de rest = aantekeningen) of `naam` (Opdrachten-app). Zonder invoer stellen ze de gewone vragen.
+Templates in `x/0.templates/` (Persoon, Organisatie, Locatie, Boek, Film, Podcast, Droom, Grap en comedy, taken/Taak, taken/Ooit-misschien) beginnen met het blok "Externe invoer via Advanced URI". Dat leest `text` (Klad/Drafts: eerste regel = titel, de rest = aantekeningen) of `naam` (Opdrachten-app). Zonder invoer stellen ze de gewone vragen. Bij Grap komt de rest onder "Setup".
 
 ## Let op
 - Verhoog `VERSIE` in `sw.js` bij elke wijziging. De nieuwe service worker haalt verse bestanden op (`cache: "reload"`) en de pagina herlaadt zich één keer bij `controllerchange`.
