@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Klad</title>
+<title>Aantekeningen</title>
 <meta name="description" content="Tijdelijke inbox die notities doorzet naar Obsidian">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Klad">
+<meta name="apple-mobile-web-app-title" content="Aantekeningen">
 <meta name="theme-color" content="#fbfaf8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1f1f1f" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -22,14 +22,17 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
     <span id="teller" class="teller">0</span>
   </button>
-  <div class="titel">Klad</div>
+  <div class="titel">Aantekeningen</div>
+  <button id="btnPlak" class="knop" title="Klembord plakken in de notitie" aria-label="Klembord plakken in de notitie">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM9 5H6v15.5h12V5h-3M9 11h6M9 15h4"/></svg>
+  </button>
   <button id="btnWeg" class="knop" title="Naar de prullenmand" aria-label="Naar de prullenmand">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
   </button>
   <button id="btnNieuw" class="knop" title="Nieuwe notitie" aria-label="Nieuwe notitie">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
   </button>
-  <button id="btnActies" class="knop accent" title="Doorzetten naar Obsidian">Doorzetten</button>
+  <button id="btnActies" class="knop accent" title="Doorzetten naar Obsidian">Acties</button>
 </header>
 
 <main>

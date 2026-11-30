@@ -1,10 +1,11 @@
 "use strict";
 
-// Klad — tijdelijke inbox die notities via Advanced URI doorzet naar Obsidian.
+// Aantekeningen — tijdelijke inbox die notities via Advanced URI doorzet naar Obsidian.
 // Alles blijft lokaal in deze browser (localStorage); er is bewust geen synchronisatie.
 // Er zijn twee plekken: de inbox en de prullenmand. Wat langer dan 30 dagen in de
 // prullenmand ligt, wordt automatisch verwijderd.
 
+// De sleutels heten nog "klad.*" (de eerste naam van de app); zo blijven bestaande notities bewaard.
 const SLEUTEL = {
   notities: "klad.notities",
   huidig: "klad.huidig",
@@ -186,7 +187,7 @@ function prullenmandLegen() {
   ververs();
 }
 
-// Na een pauze (app weggeklikt) begint Klad met een lege notitie, net als Drafts.
+// Na een pauze (app weggeklikt) begint de app met een lege notitie, net als Drafts.
 function nieuwNaPauze(sinds) {
   const minuten = Number(instellingen.nieuwNaMinuten);
   const h = vind(huidigId);
@@ -229,7 +230,7 @@ function bouwUri(actie, tekst) {
     }
     case "notitie": {
       const [eerste, ...rest] = tekst.split("\n");
-      const naam = schoneNaam(eerste) || `Klad ${stempel(nu).replace(/[,:]/g, "")}`;
+      const naam = schoneNaam(eerste) || `Aantekening ${stempel(nu).replace(/[,:]/g, "")}`;
       const map = (actie.map || "").replace(/^\/+|\/+$/g, "");
       const pad = `${map ? map + "/" : ""}${actie.voorvoegsel || ""}${naam}.md`;
       const links = [].concat(actie.link || []).map((l) => `[[${l}]]`).join(" ");
@@ -467,6 +468,22 @@ editor.addEventListener("input", () => {
 $("#btnLijst").addEventListener("click", () => wisselPaneel("lijst"));
 $("#btnActies").addEventListener("click", () => wisselPaneel("acties"));
 $("#btnNieuw").addEventListener("click", nieuweNotitie);
+// Plakken: klembordtekst op de cursorplek, of op een nieuwe regel achteraan.
+$("#btnPlak").addEventListener("click", async () => {
+  let tekst = "";
+  try {
+    tekst = await navigator.clipboard.readText();
+  } catch {
+    return toast("Geen toegang tot het klembord");
+  }
+  if (!tekst) return toast("Het klembord is leeg");
+  const start = editor.selectionStart ?? editor.value.length;
+  const eind = editor.selectionEnd ?? start;
+  const achteraan = start === editor.value.length && editor.value && !editor.value.endsWith("\n");
+  editor.setRangeText((achteraan ? "\n" : "") + tekst, start, eind, "end");
+  editor.dispatchEvent(new Event("input"));
+  editor.focus();
+});
 $("#btnWeg").addEventListener("click", () => {
   const n = huidige();
   if (isLeeg(n)) return toast("De notitie is al leeg");

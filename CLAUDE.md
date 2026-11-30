@@ -1,10 +1,12 @@
-# Klad
+# Aantekeningen
+
+De app heette eerst Klad; de lokale map heet daarom nog `~/Projects/klad`.
 
 Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanced URI doorzet naar de Obsidian-kluis "SecondBrain". Voertaal Nederlands.
 
 ## Opzet
 - Statisch: `index.html`, `style.css`, `app.js`, `sw.js` (offline), `manifest.webmanifest`, iconen. Geen build-stap.
-- Opslag lokaal per apparaat in `localStorage` (`klad.*`). Bewust geen synchronisatie.
+- Opslag lokaal per apparaat in `localStorage` (sleutels `klad.*`, de oude naam; niet hernoemen, anders zijn bestaande notities weg). Bewust geen synchronisatie.
 - Alleen inbox en prullenmand; prullenmand wordt na 30 dagen geleegd. Doorgezette notities gaan naar de prullenmand (vangnet, met "Ongedaan maken").
 - Na een pauze van `nieuwNaMinuten` (standaard 2) start de app met een lege notitie.
 
@@ -17,7 +19,7 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - Kleuren volgen het takendashboard (accent #F26419, zie `:root` in style.css).
 
 ## Online
-- GitHub: RvdAkker/klad (openbaar), GitHub Pages vanaf `main`: https://rvdakker.github.io/klad/
+- GitHub: RvdAkker/aantekeningen (openbaar), GitHub Pages vanaf `main`: https://rvdakker.github.io/aantekeningen/
 - `gh` en `git push` werken alleen buiten de sandbox (sleutelhanger).
 
 ## Templates in de kluis

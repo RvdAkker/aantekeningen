@@ -1,6 +1,6 @@
 {
-  "name": "Klad",
-  "short_name": "Klad",
+  "name": "Aantekeningen",
+  "short_name": "Aantekeningen",
   "description": "Tijdelijke inbox die notities doorzet naar Obsidian",
   "lang": "nl",
   "start_url": "./",
