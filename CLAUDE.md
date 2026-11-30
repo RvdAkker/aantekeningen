@@ -21,6 +21,8 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 ## Online
 - GitHub: RvdAkker/aantekeningen (openbaar), GitHub Pages vanaf `main`: https://rvdakker.github.io/aantekeningen/
 - `gh` en `git push` werken alleen buiten de sandbox (sleutelhanger).
+- Wachten op een nieuwe Pages-build (curl-lus op `sw.js`) ook buiten de sandbox draaien; binnen de sandbox faalt die stil.
+- Het oude adres `/klad/` werkt niet meer. Notities blijven bewaard, omdat localStorage per domein (rvdakker.github.io) geldt.
 
 ## Templates in de kluis
 Templates in `x/0.templates/` (Persoon, Organisatie, Locatie, Boek, Film, Podcast, Droom, Grap en comedy, Overleg, Bijeenkomst, taken/Taak, taken/Ooit-misschien) beginnen met het blok "Externe invoer via Advanced URI". Dat leest `text` (Klad/Drafts: eerste regel = titel, de rest = aantekeningen) of `naam` (Opdrachten-app). Zonder invoer stellen ze de gewone vragen. Bij Grap komt de rest onder "Setup".
