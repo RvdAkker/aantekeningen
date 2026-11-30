@@ -27,21 +27,23 @@ const STANDAARD_ACTIES = [
   { groep: "Dagnotitie", naam: "Dankbaar", icoon: "❤️", alleenIcoon: true, soort: "dagnotitie", kop: "Vandaag ben ik dankbaar voor" },
   { groep: "Dagnotitie", naam: "Reflectie", icoon: "🟠", alleenIcoon: true, soort: "dagnotitie", kop: "Reflecties" },
   { groep: "Dagnotitie", naam: "Aantekening", icoon: "⛔️", alleenIcoon: true, soort: "dagnotitie", kop: "LOG" },
-  { groep: "Taken", naam: "Taak", icoon: "✅", soort: "template", template: TAAK },
-  { groep: "Taken", naam: "Telefoon", icoon: "📞", soort: "template", template: TAAK, extra: { context: "telefoon" } },
-  { groep: "Taken", naam: "Bericht", icoon: "💬", soort: "template", template: TAAK, extra: { context: "bericht" } },
-  { groep: "Taken", naam: "Nadenken", icoon: "🐔", soort: "template", template: TAAK, extra: { context: "nadenken" } },
-  { groep: "Taken", naam: "Opvolgen", icoon: "⬇️", soort: "template", template: TAAK, extra: { context: "opvolgen" } },
-  { groep: "Taken", naam: "Ooit-misschien", icoon: "🌱", soort: "template", template: TEMPLATES + "taken/🌱 Ooit-misschien.md" },
-  { groep: "Taken", naam: "Must-do", icoon: "👊", alleenIcoon: true, soort: "template", template: TAAK, extra: { prio: "1" } },
+  { groep: "Taken", naam: "Taak", icoon: "✅", alleenIcoon: true, soort: "template", template: TAAK },
+  { groep: "Taken", naam: "Bericht", icoon: "💬", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "bericht" } },
+  { groep: "Taken", naam: "Nadenken", icoon: "🐔", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "nadenken" } },
+  { groep: "Taken", naam: "Opvolgen", icoon: "⬇️", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "opvolgen" } },
+  { groep: "Taken", naam: "Must-do", icoon: "👊", alleenIcoon: true, nieuweRij: true, soort: "template", template: TAAK, extra: { prio: "1" } },
   { groep: "Taken", naam: "Wanna-do", icoon: "💪", alleenIcoon: true, soort: "template", template: TAAK, extra: { prio: "2" } },
   { groep: "Taken", naam: "Should-do", icoon: "👍", alleenIcoon: true, soort: "template", template: TAAK, extra: { prio: "3" } },
+  { groep: "Management", naam: "Telefoon", icoon: "📞", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "telefoon" } },
+  { groep: "Management", naam: "Overleg", icoon: "🖥️", alleenIcoon: true, soort: "template", template: TEMPLATES + "📅 Overleg.md" },
+  { groep: "Management", naam: "Bijeenkomst", icoon: "👥", alleenIcoon: true, soort: "template", template: TEMPLATES + "📅 Bijeenkomst.md" },
+  { groep: "Management", naam: "Ooit-misschien", icoon: "🌱", alleenIcoon: true, soort: "template", template: TEMPLATES + "taken/🌱 Ooit-misschien.md" },
   { groep: "Kennis", naam: "Persoon", icoon: "👤", alleenIcoon: true, soort: "template", template: TEMPLATES + "👤 Persoon.md" },
   { groep: "Kennis", naam: "Organisatie", icoon: "🏛️", alleenIcoon: true, soort: "template", template: TEMPLATES + "🏛️ Organisatie.md" },
-  { groep: "Kennis", naam: "Locatie", icoon: "📍", alleenIcoon: true, soort: "template", template: TEMPLATES + "📍 Locatie.md" },
   { groep: "Kennis", naam: "Boek", icoon: "📗", alleenIcoon: true, soort: "template", template: TEMPLATES + "📗 Boek.md" },
   { groep: "Kennis", naam: "Film/serie", icoon: "🎬", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎬 Film, serie, docu of show.md" },
   { groep: "Kennis", naam: "Podcast", icoon: "🎙️", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎙️ Podcast.md" },
+  { groep: "Kennis", naam: "Locatie", icoon: "📍", alleenIcoon: true, soort: "template", template: TEMPLATES + "📍 Locatie.md" },
   { groep: "Ideeën", naam: "Goed idee", icoon: "💡", alleenIcoon: true, soort: "notitie", map: "1. Persoonlijk/6.💡ideeën", link: "⭕️ Bron - goedidee" },
   { groep: "Ideeën", naam: "Uitspraak", icoon: "🗣️", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - uitspraak" },
   { groep: "Ideeën", naam: "Blogidee", icoon: "✍️", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - blogidee" },
@@ -355,6 +357,7 @@ function renderActies() {
 
 // Opeenvolgende acties met "alleenIcoon" komen samen in een raster met alleen de emoji:
 // tot 6 knoppen op één rij, daarboven verdeeld over gelijke rijen (8 → 2 × 4).
+// Met "nieuweRij: true" begint een actie een eigen rij (bijv. 👊💪👍 onder de taken).
 function kolommenVoor(aantal) {
   return Math.ceil(aantal / Math.ceil(aantal / 6));
 }
@@ -363,7 +366,7 @@ function rijen(acties) {
   for (const a of acties) {
     const icoon = !!a.alleenIcoon;
     const laatste = blokken.at(-1);
-    if (laatste && laatste.icoon === icoon) laatste.acties.push(a);
+    if (laatste && laatste.icoon === icoon && !a.nieuweRij) laatste.acties.push(a);
     else blokken.push({ icoon, acties: [a] });
   }
   return blokken.map(({ icoon, acties }) =>

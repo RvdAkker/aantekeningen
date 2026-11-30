@@ -135,6 +135,8 @@ body.acties-open #paneelActies { display: flex; }
 .voet .link.gevaar { color: var(--gevaar); }
 
 .acties { overflow-y: auto; flex: 1; padding: 0 12px 12px; }
+#paneelActies .paneelkop { padding-bottom: 0; min-height: 48px; }
+.acties h3:first-child { margin-top: 2px; }
 .acties h3 { margin: 14px 2px 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--zacht); }
 .groep { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .actie {
@@ -148,8 +150,8 @@ body.acties-open #paneelActies { display: flex; }
 .groep + .groep { margin-top: 6px; }
 /* Rij met alleen emoji (bijv. dagnotitie en prioriteiten) */
 .groep.iconen { grid-template-columns: repeat(3, 1fr); } /* aantal kolommen zet app.js */
-.groep.iconen .actie { justify-content: center; min-width: 0; padding: 6px 0; }
-.groep.iconen .ico { font-size: 22px; width: auto; }
+.groep.iconen .actie { justify-content: center; min-width: 0; height: 46px; min-height: 0; padding: 0; }
+.groep.iconen .ico { font-size: 22px; width: auto; line-height: 1; }
 
 /* ── Breed scherm: panelen als kolommen ───────────── */
 @media (min-width: 900px) {
