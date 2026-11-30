@@ -36,18 +36,20 @@ const STANDAARD_ACTIES = [
   { groep: "Taken", naam: "Must-do", icoon: "👊", alleenIcoon: true, soort: "template", template: TAAK, extra: { prio: "1" } },
   { groep: "Taken", naam: "Wanna-do", icoon: "💪", alleenIcoon: true, soort: "template", template: TAAK, extra: { prio: "2" } },
   { groep: "Taken", naam: "Should-do", icoon: "👍", alleenIcoon: true, soort: "template", template: TAAK, extra: { prio: "3" } },
-  { groep: "Kennis", naam: "Persoon", icoon: "👤", soort: "template", template: TEMPLATES + "👤 Persoon.md" },
-  { groep: "Kennis", naam: "Organisatie", icoon: "🏛️", soort: "template", template: TEMPLATES + "🏛️ Organisatie.md" },
-  { groep: "Kennis", naam: "Boek", icoon: "📗", soort: "template", template: TEMPLATES + "📗 Boek.md" },
-  { groep: "Kennis", naam: "Film/serie", icoon: "🎬", soort: "template", template: TEMPLATES + "🎬 Film, serie, docu of show.md" },
-  { groep: "Kennis", naam: "Podcast", icoon: "🎙️", soort: "template", template: TEMPLATES + "🎙️ Podcast.md" },
-  { groep: "Ideeën", naam: "Goed idee", icoon: "💡", soort: "notitie", map: "1. Persoonlijk/6.💡ideeën", link: "⭕️ Bron - goedidee" },
-  { groep: "Ideeën", naam: "Uitspraak", icoon: "🗣️", soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - uitspraak" },
-  { groep: "Ideeën", naam: "Blogidee", icoon: "✍️", soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - blogidee" },
-  { groep: "Ideeën", naam: "6 word story", icoon: "6️⃣", soort: "notitie", map: REFERENTIES, link: "⭕️ Sixword" },
-  { groep: "Ideeën", naam: "Verlanglijst", icoon: "🎁", soort: "notitie", map: REFERENTIES, link: "⭕️ Verlanglijst" },
-  { groep: "Ideeën", naam: "Droom", icoon: "💭", soort: "template", template: TEMPLATES + "💭 Droom.md" },
-  { groep: "Overig", naam: "Naar + inbox", icoon: "📥", soort: "notitie", map: "+" },
+  { groep: "Kennis", naam: "Persoon", icoon: "👤", alleenIcoon: true, soort: "template", template: TEMPLATES + "👤 Persoon.md" },
+  { groep: "Kennis", naam: "Organisatie", icoon: "🏛️", alleenIcoon: true, soort: "template", template: TEMPLATES + "🏛️ Organisatie.md" },
+  { groep: "Kennis", naam: "Locatie", icoon: "📍", alleenIcoon: true, soort: "template", template: TEMPLATES + "📍 Locatie.md" },
+  { groep: "Kennis", naam: "Boek", icoon: "📗", alleenIcoon: true, soort: "template", template: TEMPLATES + "📗 Boek.md" },
+  { groep: "Kennis", naam: "Film/serie", icoon: "🎬", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎬 Film, serie, docu of show.md" },
+  { groep: "Kennis", naam: "Podcast", icoon: "🎙️", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎙️ Podcast.md" },
+  { groep: "Ideeën", naam: "Goed idee", icoon: "💡", alleenIcoon: true, soort: "notitie", map: "1. Persoonlijk/6.💡ideeën", link: "⭕️ Bron - goedidee" },
+  { groep: "Ideeën", naam: "Uitspraak", icoon: "🗣️", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - uitspraak" },
+  { groep: "Ideeën", naam: "Blogidee", icoon: "✍️", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - blogidee" },
+  { groep: "Ideeën", naam: "6 word story", icoon: "6️⃣", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Sixword" },
+  { groep: "Ideeën", naam: "Verlanglijst", icoon: "🎁", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Verlanglijst" },
+  { groep: "Ideeën", naam: "Droom", icoon: "💭", alleenIcoon: true, soort: "template", template: TEMPLATES + "💭 Droom.md" },
+  { groep: "Ideeën", naam: "Grap", icoon: "🎭", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎭 Grap en comedy.md" },
+  { groep: "Ideeën", naam: "Inbox (+)", icoon: "📥", alleenIcoon: true, soort: "notitie", map: "+" },
 ];
 const STANDAARD_INSTELLINGEN = { kluis: "SecondBrain", nieuwNaMinuten: 2, acties: STANDAARD_ACTIES };
 
@@ -351,7 +353,11 @@ function renderActies() {
   $("#acties").replaceChildren(...[...groepen].flatMap(([naam, acties]) => [el("h3", {}, naam), ...rijen(acties)]));
 }
 
-// Opeenvolgende acties met "alleenIcoon" komen samen in één rij met alleen de emoji.
+// Opeenvolgende acties met "alleenIcoon" komen samen in een raster met alleen de emoji:
+// tot 6 knoppen op één rij, daarboven verdeeld over gelijke rijen (8 → 2 × 4).
+function kolommenVoor(aantal) {
+  return Math.ceil(aantal / Math.ceil(aantal / 6));
+}
 function rijen(acties) {
   const blokken = [];
   for (const a of acties) {
@@ -361,7 +367,7 @@ function rijen(acties) {
     else blokken.push({ icoon, acties: [a] });
   }
   return blokken.map(({ icoon, acties }) =>
-    el("div", { class: icoon ? "groep iconen" : "groep" },
+    el("div", icoon ? { class: "groep iconen", style: `grid-template-columns: repeat(${kolommenVoor(acties.length)}, 1fr)` } : { class: "groep" },
       ...acties.map((a) =>
         el("button", { class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
           el("span", { class: "ico" }, a.icoon || "•"), ...(icoon ? [] : [a.naam])))));

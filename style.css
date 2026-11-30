@@ -147,8 +147,8 @@ body.acties-open #paneelActies { display: flex; }
 .actie .ico { font-size: 18px; width: 22px; text-align: center; flex: none; }
 .groep + .groep { margin-top: 6px; }
 /* Rij met alleen emoji (bijv. dagnotitie en prioriteiten) */
-.groep.iconen { grid-template-columns: repeat(3, 1fr); }
-.groep.iconen .actie { justify-content: center; }
+.groep.iconen { grid-template-columns: repeat(3, 1fr); } /* aantal kolommen zet app.js */
+.groep.iconen .actie { justify-content: center; min-width: 0; padding: 6px 0; }
 .groep.iconen .ico { font-size: 22px; width: auto; }
 
 /* ── Breed scherm: panelen als kolommen ───────────── */

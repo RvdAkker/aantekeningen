@@ -17,7 +17,7 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - GitHub: RvdAkker/klad (openbaar), GitHub Pages vanaf `main`: https://rvdakker.github.io/klad/
 - `gh` en `git push` werken alleen buiten de sandbox (sleutelhanger).
 
-- `alleenIcoon: true`: opeenvolgende acties komen samen in één rij met alleen de emoji (dagnotitie, 👊💪👍).
+- `alleenIcoon: true`: opeenvolgende acties komen samen in een emoji-raster (tot 6 per rij, daarboven gelijk verdeeld: 8 → 2 × 4). Gebruikt bij dagnotitie, 👊💪👍, Kennis en Ideeën.
 - Instellingen bewaren de acties alleen als ze afwijken van `STANDAARD_ACTIES`; anders komen nieuwe standaardacties na een update vanzelf mee.
 - Kleuren volgen het takendashboard (accent #F26419, zie `:root` in style.css).
 
