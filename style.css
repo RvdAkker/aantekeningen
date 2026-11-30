@@ -1,26 +1,29 @@
+/* Kleuren gelijk aan het takendashboard */
 :root {
-  --bg: #faf8f3;
+  --bg: #f7f6f4;
+  --bar: #fbfaf8;
   --vlak: #ffffff;
-  --tekst: #1d1d1f;
-  --zacht: #6e6e73;
-  --lijn: #e4e0d6;
-  --accent: #1f6f6b;
+  --tekst: #161616;
+  --zacht: #767469;
+  --lijn: #e2e0da;
+  --accent: #F26419;
   --accent-tekst: #ffffff;
-  --kies: #e6f0ef;
-  --gevaar: #b3261e;
+  --kies: #fde6da;
+  --gevaar: #c23f3f;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1c1c1e;
-    --vlak: #2a2a2c;
-    --tekst: #f2f2f7;
-    --zacht: #a1a1a6;
-    --lijn: #3a3a3c;
-    --accent: #5cc0b5;
-    --accent-tekst: #0b1f1d;
-    --kies: #23403d;
-    --gevaar: #ff6b60;
+    --bg: #1a1a1a;
+    --bar: #1f1f1f;
+    --vlak: #232323;
+    --tekst: #dcddde;
+    --zacht: #8a8a8a;
+    --lijn: #3a3a3a;
+    --accent: #F26419;
+    --accent-tekst: #ffffff;
+    --kies: rgba(242, 100, 25, 0.18);
+    --gevaar: #ff5c5c;
   }
 }
 
@@ -47,7 +50,7 @@ body {
   gap: 2px;
   padding: calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 8px) 4px calc(env(safe-area-inset-left) + 8px);
   border-bottom: 1px solid var(--lijn);
-  background: var(--bg);
+  background: var(--bar);
 }
 .bar .titel { flex: 1; text-align: center; font-weight: 600; font-size: 15px; color: var(--zacht); }
 .knop {
@@ -104,7 +107,7 @@ body.acties-open #paneelActies { display: flex; }
   flex: 1; border: 0; background: transparent; color: var(--zacht); font: inherit; font-size: 14px;
   padding: 6px 8px; border-radius: 7px; cursor: pointer;
 }
-.segment button.actief { background: var(--vlak); color: var(--tekst); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.segment button.actief { background: var(--accent); color: var(--accent-tekst); font-weight: 600; }
 .zoek {
   margin: 0 12px 8px; padding: 8px 12px; border: 1px solid var(--lijn); border-radius: 10px;
   background: var(--bg); color: inherit; font: inherit; font-size: 16px;
@@ -136,12 +139,17 @@ body.acties-open #paneelActies { display: flex; }
 .groep { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .actie {
   display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 10px;
-  border: 1px solid var(--lijn); border-radius: 10px; background: var(--bg); color: inherit;
+  border: 1px solid var(--lijn); border-radius: 8px; background: var(--bg); color: inherit;
   font: inherit; font-size: 14px; text-align: left; cursor: pointer;
 }
 .actie:hover { border-color: var(--accent); }
 .actie:active { background: var(--kies); }
 .actie .ico { font-size: 18px; width: 22px; text-align: center; flex: none; }
+.groep + .groep { margin-top: 6px; }
+/* Rij met alleen emoji (bijv. dagnotitie en prioriteiten) */
+.groep.iconen { grid-template-columns: repeat(3, 1fr); }
+.groep.iconen .actie { justify-content: center; }
+.groep.iconen .ico { font-size: 22px; width: auto; }
 
 /* ── Breed scherm: panelen als kolommen ───────────── */
 @media (min-width: 900px) {
@@ -166,11 +174,11 @@ body.acties-open #paneelActies { display: flex; }
 .toast {
   position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   z-index: 40; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px);
-  padding: 10px 12px 10px 16px; border-radius: 12px; background: #2c2c2e; color: #fff; font-size: 15px;
+  padding: 10px 12px 10px 16px; border-radius: 12px; background: #232323; color: #fff; font-size: 15px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
 }
 .toast[hidden] { display: none; }
-.toast button { border: 0; background: none; color: #7fd8cd; font: inherit; font-weight: 600; cursor: pointer; padding: 4px; }
+.toast button { border: 0; background: none; color: #F26419; font: inherit; font-weight: 600; cursor: pointer; padding: 4px; }
 .toast button:empty { display: none; }
 
 /* ── Instellingen ─────────────────────────────────── */

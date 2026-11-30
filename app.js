@@ -24,18 +24,18 @@ const TEMPLATES = "x/0.templates/";
 const TAAK = TEMPLATES + "taken/✅ Taak.md";
 const REFERENTIES = "2. Kennis/1.🗄️referenties";
 const STANDAARD_ACTIES = [
-  { groep: "Dagnotitie", naam: "Dankbaar", icoon: "❤️", soort: "dagnotitie", kop: "Vandaag ben ik dankbaar voor" },
-  { groep: "Dagnotitie", naam: "Reflectie", icoon: "🟠", soort: "dagnotitie", kop: "Reflecties" },
-  { groep: "Dagnotitie", naam: "Aantekening", icoon: "⛔️", soort: "dagnotitie", kop: "LOG" },
+  { groep: "Dagnotitie", naam: "Dankbaar", icoon: "❤️", alleenIcoon: true, soort: "dagnotitie", kop: "Vandaag ben ik dankbaar voor" },
+  { groep: "Dagnotitie", naam: "Reflectie", icoon: "🟠", alleenIcoon: true, soort: "dagnotitie", kop: "Reflecties" },
+  { groep: "Dagnotitie", naam: "Aantekening", icoon: "⛔️", alleenIcoon: true, soort: "dagnotitie", kop: "LOG" },
   { groep: "Taken", naam: "Taak", icoon: "✅", soort: "template", template: TAAK },
   { groep: "Taken", naam: "Telefoon", icoon: "📞", soort: "template", template: TAAK, extra: { context: "telefoon" } },
   { groep: "Taken", naam: "Bericht", icoon: "💬", soort: "template", template: TAAK, extra: { context: "bericht" } },
-  { groep: "Taken", naam: "Nadenken", icoon: "🤔", soort: "template", template: TAAK, extra: { context: "nadenken" } },
+  { groep: "Taken", naam: "Nadenken", icoon: "🐔", soort: "template", template: TAAK, extra: { context: "nadenken" } },
   { groep: "Taken", naam: "Opvolgen", icoon: "⬇️", soort: "template", template: TAAK, extra: { context: "opvolgen" } },
-  { groep: "Taken", naam: "Must-do", icoon: "👊", soort: "template", template: TAAK, extra: { prio: "1" } },
-  { groep: "Taken", naam: "Wanna-do", icoon: "💪", soort: "template", template: TAAK, extra: { prio: "2" } },
-  { groep: "Taken", naam: "Should-do", icoon: "👍", soort: "template", template: TAAK, extra: { prio: "3" } },
   { groep: "Taken", naam: "Ooit-misschien", icoon: "🌱", soort: "template", template: TEMPLATES + "taken/🌱 Ooit-misschien.md" },
+  { groep: "Taken", naam: "Must-do", icoon: "👊", alleenIcoon: true, soort: "template", template: TAAK, extra: { prio: "1" } },
+  { groep: "Taken", naam: "Wanna-do", icoon: "💪", alleenIcoon: true, soort: "template", template: TAAK, extra: { prio: "2" } },
+  { groep: "Taken", naam: "Should-do", icoon: "👍", alleenIcoon: true, soort: "template", template: TAAK, extra: { prio: "3" } },
   { groep: "Kennis", naam: "Persoon", icoon: "👤", soort: "template", template: TEMPLATES + "👤 Persoon.md" },
   { groep: "Kennis", naam: "Organisatie", icoon: "🏛️", soort: "template", template: TEMPLATES + "🏛️ Organisatie.md" },
   { groep: "Kennis", naam: "Boek", icoon: "📗", soort: "template", template: TEMPLATES + "📗 Boek.md" },
@@ -46,7 +46,7 @@ const STANDAARD_ACTIES = [
   { groep: "Ideeën", naam: "Blogidee", icoon: "✍️", soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - blogidee" },
   { groep: "Ideeën", naam: "6 word story", icoon: "6️⃣", soort: "notitie", map: REFERENTIES, link: "⭕️ Sixword" },
   { groep: "Ideeën", naam: "Verlanglijst", icoon: "🎁", soort: "notitie", map: REFERENTIES, link: "⭕️ Verlanglijst" },
-  { groep: "Overig", naam: "Droom", icoon: "💭", soort: "template", template: TEMPLATES + "💭 Droom.md" },
+  { groep: "Ideeën", naam: "Droom", icoon: "💭", soort: "template", template: TEMPLATES + "💭 Droom.md" },
   { groep: "Overig", naam: "Naar + inbox", icoon: "📥", soort: "notitie", map: "+" },
 ];
 const STANDAARD_INSTELLINGEN = { kluis: "SecondBrain", nieuwNaMinuten: 2, acties: STANDAARD_ACTIES };
@@ -348,13 +348,23 @@ function renderActies() {
     if (!groepen.has(g)) groepen.set(g, []);
     groepen.get(g).push(actie);
   }
-  $("#acties").replaceChildren(
-    ...[...groepen].flatMap(([naam, acties]) => [
-      el("h3", {}, naam),
-      el("div", { class: "groep" },
-        ...acties.map((a) => el("button", { class: "actie", onclick: () => voerUit(a) }, el("span", { class: "ico" }, a.icoon || "•"), a.naam))),
-    ])
-  );
+  $("#acties").replaceChildren(...[...groepen].flatMap(([naam, acties]) => [el("h3", {}, naam), ...rijen(acties)]));
+}
+
+// Opeenvolgende acties met "alleenIcoon" komen samen in één rij met alleen de emoji.
+function rijen(acties) {
+  const blokken = [];
+  for (const a of acties) {
+    const icoon = !!a.alleenIcoon;
+    const laatste = blokken.at(-1);
+    if (laatste && laatste.icoon === icoon) laatste.acties.push(a);
+    else blokken.push({ icoon, acties: [a] });
+  }
+  return blokken.map(({ icoon, acties }) =>
+    el("div", { class: icoon ? "groep iconen" : "groep" },
+      ...acties.map((a) =>
+        el("button", { class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
+          el("span", { class: "ico" }, a.icoon || "•"), ...(icoon ? [] : [a.naam])))));
 }
 
 function wisselPaneel(paneel) {
@@ -426,7 +436,10 @@ frm.addEventListener("submit", (e) => {
       instellingen = vorige;
       throw fout;
     }
-    schrijf(SLEUTEL.instellingen, instellingen);
+    // Alleen aangepaste acties bewaren; zo komen nieuwe standaardacties na een update vanzelf mee.
+    const bewaren = { kluis: instellingen.kluis, nieuwNaMinuten: instellingen.nieuwNaMinuten };
+    if (JSON.stringify(acties) !== JSON.stringify(STANDAARD_ACTIES)) bewaren.acties = acties;
+    schrijf(SLEUTEL.instellingen, bewaren);
     renderActies();
     toast("Instellingen bewaard");
   } catch (fout) {
@@ -507,5 +520,10 @@ pasWeergaveToe();
 if (!smal()) editor.focus();
 navigator.storage?.persist?.().catch(() => {});
 if ("serviceWorker" in navigator && /^https:|^http:\/\/localhost/.test(location.href)) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  // Is er een nieuwe versie geïnstalleerd, dan één keer herladen zodat je die meteen ziet.
+  const hadVersie = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadVersie) { bewaar(); location.reload(); }
+  });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 }

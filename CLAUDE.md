@@ -17,9 +17,13 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - GitHub: RvdAkker/klad (openbaar), GitHub Pages vanaf `main`: https://rvdakker.github.io/klad/
 - `gh` en `git push` werken alleen buiten de sandbox (sleutelhanger).
 
+- `alleenIcoon: true`: opeenvolgende acties komen samen in één rij met alleen de emoji (dagnotitie, 👊💪👍).
+- Instellingen bewaren de acties alleen als ze afwijken van `STANDAARD_ACTIES`; anders komen nieuwe standaardacties na een update vanzelf mee.
+- Kleuren volgen het takendashboard (accent #F26419, zie `:root` in style.css).
+
 ## Templates in de kluis
 Templates in `x/0.templates/` (Persoon, Organisatie, Boek, Film, Podcast, Droom, taken/Taak, taken/Ooit-misschien) beginnen met het blok "Externe invoer via Advanced URI". Dat leest `text` (Klad/Drafts: eerste regel = titel, de rest = aantekeningen) of `naam` (Opdrachten-app). Zonder invoer stellen ze de gewone vragen.
 
 ## Let op
-- Verhoog `VERSIE` in `sw.js` bij elke wijziging, anders blijft de oude versie in de cache.
+- Verhoog `VERSIE` in `sw.js` bij elke wijziging. De nieuwe service worker haalt verse bestanden op (`cache: "reload"`) en de pagina herlaadt zich één keer bij `controllerchange`.
 - Lokaal testen: `python3 -m http.server 8765` in deze map, dan http://localhost:8765.
