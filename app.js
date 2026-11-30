@@ -11,6 +11,7 @@ const SLEUTEL = {
   huidig: "klad.huidig",
   instellingen: "klad.instellingen",
   weergave: "klad.weergave",
+  leeslijst: "klad.leeslijst",
 };
 const DAG = 24 * 60 * 60 * 1000;
 const BEWAARDAGEN = 30;
@@ -21,6 +22,8 @@ const BEWAARDAGEN = 30;
 // dagnotitie → elke regel wordt "- HH:mm: regel" onder de kop "kop" in de dagnotitie van vandaag.
 // notitie    → nieuw bestand in "map" (eerste regel = bestandsnaam, de rest = inhoud),
 //              met onderaan een wikilink naar "link" (één naam of een lijst).
+// Notitie in de kluis met de knop die de leeslijst naar het klembord kopieert
+const LEESLIJST_NOTITIE = "_DASHBOARD_/📚 Leeslijst voor Aantekeningen.md";
 const TEMPLATES = "x/0.templates/";
 const TAAK = TEMPLATES + "taken/✅ Taak.md";
 const REFERENTIES = "2. Kennis/1.🗄️referenties";
@@ -261,14 +264,84 @@ function voerUit(actie) {
   } catch (e) {
     return toast("Actie klopt niet: " + e.message);
   }
-  // Doorgezet = naar de prullenmand; daar ligt de notitie nog 30 dagen als vangnet.
+  verstuur(n, uri, `${actie.icoon || ""} ${actie.naam} → Obsidian`.trim());
+}
+
+// Doorgezet = naar de prullenmand; daar ligt de notitie nog 30 dagen als vangnet.
+function verstuur(n, uri, melding) {
   const id = n.id;
   n.verwijderd = Date.now();
   maakNieuw();
   wissel(huidigId);
   if (smal()) sluitPanelen();
   openUri(uri);
-  toast(`${actie.icoon || ""} ${actie.naam} → Obsidian`.trim(), "Ongedaan maken", () => terugzetten(id));
+  toast(melding, "Ongedaan maken", () => terugzetten(id));
+}
+
+// ── Boeken en podcasts ─────────────────────────────────────────
+// De lijst komt uit Obsidian via het klembord (zie LEESLIJST_NOTITIE).
+// Kiezen = de notitie als opsomming achteraan de boek- of podcastnotitie zetten.
+function voegToeAan(item) {
+  const n = huidige();
+  const tekst = n.tekst.trim();
+  if (!tekst) return toast("De notitie is leeg");
+  const regels = tekst.split("\n").map((r) => r.trim()).filter(Boolean).map((r) => "- " + r.replace(/^[-*•]\s+/, "")).join("\n");
+  const uri = `obsidian://adv-uri?vault=${enc(instellingen.kluis)}&filepath=${enc(item.pad)}&mode=append&data=${enc(regels)}`;
+  verstuur(n, uri, `Toegevoegd aan ${item.naam}`);
+}
+
+function renderLeeslijst() {
+  const lijst = leesJSON(SLEUTEL.leeslijst, null);
+  $("#leeslijstDatum").textContent = lijst?.bijgewerkt ? `Bijgewerkt ${lijst.bijgewerkt}` : "";
+  if (!lijst) {
+    $("#leeslijst").replaceChildren(el("p", { class: "uitleg" },
+      "Nog geen lijst. Tik op ‘Ververs in Obsidian’, tik daar op de kopieerknop en kom terug om ‘Plak lijst’ te kiezen."));
+    return;
+  }
+  const groep = (kop, items) => [
+    el("h3", {}, kop),
+    items.length
+      ? el("div", { class: "leesgroep" }, ...items.map((i) =>
+          el("button", { class: "actie", title: i.naam, onclick: () => voegToeAan(i) }, el("span", { class: "tekst" }, i.naam))))
+      : el("p", { class: "uitleg" }, "Geen"),
+  ];
+  $("#leeslijst").replaceChildren(...groep("Boeken die ik nu lees", lijst.boeken), ...groep("Laatste podcasts", lijst.podcasts));
+}
+
+async function plakLeeslijst() {
+  let lijst = null;
+  try {
+    lijst = JSON.parse(await navigator.clipboard.readText());
+  } catch {
+    /* geen toegang of geen JSON */
+  }
+  if (!lijst || lijst.aantekeningen !== "leeslijst" || !Array.isArray(lijst.boeken) || !Array.isArray(lijst.podcasts)) {
+    return toast("Op het klembord staat geen leeslijst");
+  }
+  const geldig = (i) => i && typeof i.naam === "string" && typeof i.pad === "string" && i.pad.endsWith(".md");
+  lijst = { aantekeningen: "leeslijst", bijgewerkt: String(lijst.bijgewerkt || ""), boeken: lijst.boeken.filter(geldig), podcasts: lijst.podcasts.filter(geldig) };
+  schrijf(SLEUTEL.leeslijst, lijst);
+  renderLeeslijst();
+  toast(`Lijst bijgewerkt: ${lijst.boeken.length} boeken, ${lijst.podcasts.length} podcasts`);
+}
+
+// Het rechterpaneel toont de acties of de leeslijst.
+let paneelModus = "acties";
+function wisselRechts(modus) {
+  const open = document.body.classList.contains("acties-open");
+  if (open && paneelModus === modus) return wisselPaneel("acties");
+  paneelModus = modus;
+  toonModus();
+  if (!open) wisselPaneel("acties");
+}
+function toonModus() {
+  const lees = paneelModus === "leeslijst";
+  $("#paneelTitel").textContent = lees ? "Boeken en podcasts" : "Doorzetten naar Obsidian";
+  $("#acties").hidden = lees;
+  $("#voetActies").hidden = lees;
+  $("#leeslijst").hidden = !lees;
+  $("#voetLeeslijst").hidden = !lees;
+  if (lees) renderLeeslijst();
 }
 
 // ── Weergave ───────────────────────────────────────────────────
@@ -466,7 +539,11 @@ editor.addEventListener("input", () => {
   bewaarStraks();
 });
 $("#btnLijst").addEventListener("click", () => wisselPaneel("lijst"));
-$("#btnActies").addEventListener("click", () => wisselPaneel("acties"));
+$("#btnActies").addEventListener("click", () => wisselRechts("acties"));
+$("#btnLeeslijst").addEventListener("click", () => wisselRechts("leeslijst"));
+$("#btnVerversLeeslijst").addEventListener("click", () =>
+  openUri(`obsidian://adv-uri?vault=${enc(instellingen.kluis)}&filepath=${enc(LEESLIJST_NOTITIE)}`));
+$("#btnPlakLeeslijst").addEventListener("click", plakLeeslijst);
 $("#btnNieuw").addEventListener("click", nieuweNotitie);
 // Plakken: klembordtekst op de cursorplek, of op een nieuwe regel achteraan.
 $("#btnPlak").addEventListener("click", async () => {
@@ -523,6 +600,7 @@ window.addEventListener("storage", (e) => {
     instellingen = { ...STANDAARD_INSTELLINGEN, ...leesJSON(SLEUTEL.instellingen, {}) };
     renderActies();
   }
+  if (e.key === SLEUTEL.leeslijst && paneelModus === "leeslijst") renderLeeslijst();
 });
 smalMedia.addEventListener("change", pasWeergaveToe);
 

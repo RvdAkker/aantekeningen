@@ -23,6 +23,9 @@
     <span id="teller" class="teller">0</span>
   </button>
   <div class="titel">Aantekeningen</div>
+  <button id="btnLeeslijst" class="knop" title="Boeken en podcasts" aria-label="Boeken en podcasts">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.5c3-1.2 6-1 8.5.8 2.5-1.8 5.5-2 8.5-.8V19c-3-1.2-6-1-8.5.8-2.5-1.8-5.5-2-8.5-.8zM12 6.3v13.5"/></svg>
+  </button>
   <button id="btnPlak" class="knop" title="Klembord plakken in de notitie" aria-label="Klembord plakken in de notitie">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM9 5H6v15.5h12V5h-3M9 11h6M9 15h4"/></svg>
   </button>
@@ -54,11 +57,17 @@
 
 <aside id="paneelActies" class="paneel" aria-label="Acties">
   <div class="paneelkop">
-    <strong>Doorzetten naar Obsidian</strong>
+    <strong id="paneelTitel">Doorzetten naar Obsidian</strong>
     <button class="knop sluit" data-sluit aria-label="Sluiten">✕</button>
   </div>
   <div id="acties" class="acties"></div>
-  <div class="voet"><button id="btnInstellingen" class="link">Instellingen</button></div>
+  <div id="leeslijst" class="acties" hidden></div>
+  <div id="voetActies" class="voet"><button id="btnInstellingen" class="link">Instellingen</button></div>
+  <div id="voetLeeslijst" class="voet" hidden>
+    <span id="leeslijstDatum"></span><span class="ruimte"></span>
+    <button id="btnVerversLeeslijst" class="link">Ververs in Obsidian</button>
+    <button id="btnPlakLeeslijst" class="link">Plak lijst</button>
+  </div>
 </aside>
 
 <div class="scherm" data-sluit></div>
