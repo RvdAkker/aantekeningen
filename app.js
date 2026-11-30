@@ -1,0 +1,492 @@
+"use strict";
+
+// Klad — tijdelijke inbox die notities via Advanced URI doorzet naar Obsidian.
+// Alles blijft lokaal in deze browser (localStorage); er is bewust geen synchronisatie.
+// Er zijn twee plekken: de inbox en de prullenmand. Wat langer dan 30 dagen in de
+// prullenmand ligt, wordt automatisch verwijderd.
+
+const SLEUTEL = {
+  notities: "klad.notities",
+  huidig: "klad.huidig",
+  instellingen: "klad.instellingen",
+  weergave: "klad.weergave",
+};
+const DAG = 24 * 60 * 60 * 1000;
+const BEWAARDAGEN = 30;
+
+// ── Standaardacties ────────────────────────────────────────────
+// template   → Templater-commando "Create <template>" (Templater-instellingen › Template hotkeys);
+//              de notitietekst gaat mee als parameter "text", plus eventuele "extra"-parameters.
+// dagnotitie → elke regel wordt "- HH:mm: regel" onder de kop "kop" in de dagnotitie van vandaag.
+// notitie    → nieuw bestand in "map" (eerste regel = bestandsnaam, de rest = inhoud).
+const TEMPLATES = "x/0.templates/";
+const TAAK = TEMPLATES + "taken/✅ Taak.md";
+const STANDAARD_ACTIES = [
+  { groep: "Dagnotitie", naam: "Dankbaar", icoon: "❤️", soort: "dagnotitie", kop: "Vandaag ben ik dankbaar voor" },
+  { groep: "Dagnotitie", naam: "Reflectie", icoon: "🟠", soort: "dagnotitie", kop: "Reflecties" },
+  { groep: "Dagnotitie", naam: "Aantekening", icoon: "⛔️", soort: "dagnotitie", kop: "LOG" },
+  { groep: "Taken", naam: "Taak", icoon: "✅", soort: "template", template: TAAK },
+  { groep: "Taken", naam: "Telefoon", icoon: "📞", soort: "template", template: TAAK, extra: { context: "telefoon" } },
+  { groep: "Taken", naam: "Bericht", icoon: "💬", soort: "template", template: TAAK, extra: { context: "bericht" } },
+  { groep: "Taken", naam: "Nadenken", icoon: "🤔", soort: "template", template: TAAK, extra: { context: "nadenken" } },
+  { groep: "Taken", naam: "Opvolgen", icoon: "⬇️", soort: "template", template: TAAK, extra: { context: "opvolgen" } },
+  { groep: "Taken", naam: "Must-do", icoon: "👊", soort: "template", template: TAAK, extra: { prio: "1" } },
+  { groep: "Taken", naam: "Wanna-do", icoon: "💪", soort: "template", template: TAAK, extra: { prio: "2" } },
+  { groep: "Taken", naam: "Should-do", icoon: "👍", soort: "template", template: TAAK, extra: { prio: "3" } },
+  { groep: "Taken", naam: "Ooit-misschien", icoon: "🌱", soort: "template", template: TEMPLATES + "taken/🌱 Ooit-misschien.md" },
+  { groep: "Kennis", naam: "Persoon", icoon: "👤", soort: "template", template: TEMPLATES + "👤 Persoon.md" },
+  { groep: "Kennis", naam: "Organisatie", icoon: "🏛️", soort: "template", template: TEMPLATES + "🏛️ Organisatie.md" },
+  { groep: "Kennis", naam: "Boek", icoon: "📗", soort: "template", template: TEMPLATES + "📗 Boek.md" },
+  { groep: "Kennis", naam: "Film/serie", icoon: "🎬", soort: "template", template: TEMPLATES + "🎬 Film, serie, docu of show.md" },
+  { groep: "Kennis", naam: "Podcast", icoon: "🎙️", soort: "template", template: TEMPLATES + "🎙️ Podcast.md" },
+  { groep: "Overig", naam: "Droom", icoon: "💭", soort: "template", template: TEMPLATES + "💭 Droom.md" },
+  { groep: "Overig", naam: "Naar + inbox", icoon: "📥", soort: "notitie", map: "+" },
+];
+const STANDAARD_INSTELLINGEN = { kluis: "SecondBrain", nieuwNaMinuten: 2, acties: STANDAARD_ACTIES };
+
+// ── Opslag ─────────────────────────────────────────────────────
+function leesJSON(sleutel, standaard) {
+  try {
+    const waarde = localStorage.getItem(sleutel);
+    return waarde ? JSON.parse(waarde) : standaard;
+  } catch {
+    return standaard;
+  }
+}
+function schrijf(sleutel, waarde) {
+  try {
+    localStorage.setItem(sleutel, typeof waarde === "string" ? waarde : JSON.stringify(waarde));
+  } catch (e) {
+    toast("Opslaan lukt niet: " + e.message);
+  }
+}
+
+let notities = leesJSON(SLEUTEL.notities, []);
+let instellingen = { ...STANDAARD_INSTELLINGEN, ...leesJSON(SLEUTEL.instellingen, {}) };
+let huidigId = leesJSON(SLEUTEL.huidig, null);
+let tab = "inbox";
+let zoekterm = "";
+let verborgenSinds = null;
+let bewaarTimer = null;
+
+function bewaar() {
+  clearTimeout(bewaarTimer);
+  bewaarTimer = null;
+  schrijf(SLEUTEL.notities, notities);
+  schrijf(SLEUTEL.huidig, JSON.stringify(huidigId));
+}
+function bewaarStraks() {
+  clearTimeout(bewaarTimer);
+  bewaarTimer = setTimeout(() => { bewaar(); ververs(); }, 400);
+}
+
+// ── Notities ───────────────────────────────────────────────────
+const $ = (s) => document.querySelector(s);
+const editor = $("#editor");
+const nieuwId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const vind = (id) => notities.find((n) => n.id === id);
+const isLeeg = (n) => !n.tekst.trim();
+
+function maakNieuw() {
+  const nu = Date.now();
+  const n = { id: nieuwId(), tekst: "", aangemaakt: nu, aangepast: nu, verwijderd: null };
+  notities.push(n);
+  huidigId = n.id;
+  return n;
+}
+
+function huidige() {
+  const n = vind(huidigId);
+  return n && !n.verwijderd ? n : maakNieuw();
+}
+
+// Lege notities (behalve de huidige) en prullenmand-items ouder dan 30 dagen verdwijnen.
+function opruimen() {
+  const grens = Date.now() - BEWAARDAGEN * DAG;
+  notities = notities.filter((n) => (n.verwijderd ? n.verwijderd > grens : n.id === huidigId || !isLeeg(n)));
+}
+
+function toonHuidige() {
+  const n = huidige();
+  if (editor.value !== n.tekst) {
+    editor.value = n.tekst;
+    editor.scrollTop = 0;
+  }
+  ververs();
+}
+
+function wissel(naar) {
+  huidigId = naar;
+  opruimen();
+  bewaar();
+  toonHuidige();
+}
+
+function nieuweNotitie() {
+  const h = vind(huidigId);
+  if (!(h && !h.verwijderd && isLeeg(h))) maakNieuw();
+  wissel(huidigId);
+  editor.focus();
+}
+
+function openNotitie(id) {
+  const n = vind(id);
+  if (!n || n.verwijderd) return;
+  wissel(id);
+  if (smal()) sluitPanelen();
+  editor.focus();
+}
+
+function naarPrullenmand(id) {
+  const n = vind(id);
+  if (!n) return;
+  if (isLeeg(n)) {
+    notities = notities.filter((x) => x.id !== id);
+  } else {
+    n.verwijderd = Date.now();
+  }
+  if (id === huidigId) maakNieuw();
+  wissel(huidigId);
+  if (!isLeeg(n)) toast("Naar de prullenmand", "Ongedaan maken", () => terugzetten(id));
+}
+
+function terugzetten(id) {
+  const n = vind(id);
+  if (!n) return toast("Deze notitie bestaat niet meer");
+  n.verwijderd = null;
+  wissel(id);
+  if (smal()) sluitPanelen();
+}
+
+function definitiefVerwijderen(id) {
+  if (!confirm("Deze notitie definitief verwijderen? Dit kan niet ongedaan worden gemaakt.")) return;
+  notities = notities.filter((n) => n.id !== id);
+  bewaar();
+  ververs();
+}
+
+function prullenmandLegen() {
+  const aantal = notities.filter((n) => n.verwijderd).length;
+  if (!aantal) return;
+  const tekst = aantal === 1 ? "1 notitie" : `${aantal} notities`;
+  if (!confirm(`${tekst} definitief verwijderen? Dit kan niet ongedaan worden gemaakt.`)) return;
+  notities = notities.filter((n) => !n.verwijderd);
+  bewaar();
+  ververs();
+}
+
+// Na een pauze (app weggeklikt) begint Klad met een lege notitie, net als Drafts.
+function nieuwNaPauze(sinds) {
+  const minuten = Number(instellingen.nieuwNaMinuten);
+  const h = vind(huidigId);
+  if (!minuten || minuten <= 0 || !h || h.verwijderd || isLeeg(h)) return;
+  if (Date.now() - (sinds ?? h.aangepast) > minuten * 60 * 1000) {
+    maakNieuw();
+    wissel(huidigId);
+  }
+}
+
+// ── Acties naar Obsidian ───────────────────────────────────────
+const enc = encodeURIComponent;
+const twee = (g) => String(g).padStart(2, "0");
+const tijd = (d) => `${twee(d.getHours())}:${twee(d.getMinutes())}`;
+const stempel = (d) => `${d.getFullYear()}-${twee(d.getMonth() + 1)}-${twee(d.getDate())}, ${tijd(d)}:${twee(d.getSeconds())}`;
+const schoneNaam = (s) => s.replace(/^#+\s*/, "").replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+
+function bouwUri(actie, tekst) {
+  const basis = `obsidian://adv-uri?vault=${enc(instellingen.kluis)}`;
+  const nu = new Date();
+  switch (actie.soort) {
+    case "template": {
+      if (!actie.template) throw new Error(`"${actie.naam}" mist "template"`);
+      // De tekst gaat dubbel gecodeerd mee: Obsidian decodeert één keer, het template de tweede keer.
+      // Zo komen tekens als % en & altijd heel aan.
+      let uri = `${basis}&commandid=${enc("templater-obsidian:create-" + actie.template)}&text=${enc(enc(tekst))}`;
+      for (const [k, v] of Object.entries(actie.extra || {})) uri += `&${enc(k)}=${enc(v)}`;
+      return uri;
+    }
+    case "dagnotitie": {
+      if (!actie.kop) throw new Error(`"${actie.naam}" mist "kop"`);
+      const regels = tekst.split("\n").map((r) => r.trim()).filter(Boolean).map((r) => `- ${tijd(nu)}: ${r}`).join("\n");
+      return `${basis}&daily=true&heading=${enc(actie.kop)}&mode=append&data=${enc(regels)}`;
+    }
+    case "notitie": {
+      const [eerste, ...rest] = tekst.split("\n");
+      const naam = schoneNaam(eerste) || `Klad ${stempel(nu).replace(/[,:]/g, "")}`;
+      const map = (actie.map || "").replace(/^\/+|\/+$/g, "");
+      const pad = `${map ? map + "/" : ""}${actie.voorvoegsel || ""}${naam}.md`;
+      const inhoud = `---\naangemaakt: ${stempel(nu)}\naangepast: ${stempel(nu)}\n---\n# ${eerste.trim()}\n${rest.join("\n").trim()}\n`;
+      return `${basis}&filepath=${enc(pad)}&data=${enc(inhoud)}&mode=new`;
+    }
+    default:
+      throw new Error(`onbekende soort "${actie.soort}" bij "${actie.naam}"`);
+  }
+}
+
+function openUri(uri) {
+  window.location.href = uri;
+}
+
+function voerUit(actie) {
+  const n = huidige();
+  const tekst = n.tekst.trim();
+  if (!tekst) return toast("De notitie is leeg");
+  let uri;
+  try {
+    uri = bouwUri(actie, tekst);
+  } catch (e) {
+    return toast("Actie klopt niet: " + e.message);
+  }
+  // Doorgezet = naar de prullenmand; daar ligt de notitie nog 30 dagen als vangnet.
+  const id = n.id;
+  n.verwijderd = Date.now();
+  maakNieuw();
+  wissel(huidigId);
+  if (smal()) sluitPanelen();
+  openUri(uri);
+  toast(`${actie.icoon || ""} ${actie.naam} → Obsidian`.trim(), "Ongedaan maken", () => terugzetten(id));
+}
+
+// ── Weergave ───────────────────────────────────────────────────
+const smalMedia = matchMedia("(max-width: 899px)");
+const smal = () => smalMedia.matches;
+
+function el(tag, eigenschappen = {}, ...kinderen) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(eigenschappen)) {
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "class") e.className = v;
+    else e.setAttribute(k, v);
+  }
+  e.append(...kinderen);
+  return e;
+}
+
+function wanneer(t) {
+  const d = new Date(t);
+  const vandaag = new Date();
+  vandaag.setHours(0, 0, 0, 0);
+  if (t >= vandaag.getTime()) return tijd(d);
+  if (t >= vandaag.getTime() - DAG) return "gisteren " + tijd(d);
+  return d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
+}
+
+function kop(n) {
+  const regels = n.tekst.split("\n").map((s) => s.trim()).filter(Boolean);
+  return { titel: (regels[0] || "Lege notitie").replace(/^#+\s*/, ""), rest: regels.slice(1).join(" ") };
+}
+
+const inbox = () => notities.filter((n) => !n.verwijderd && !isLeeg(n)).sort((a, b) => b.aangepast - a.aangepast);
+const prullenmand = () => notities.filter((n) => n.verwijderd).sort((a, b) => b.verwijderd - a.verwijderd);
+
+function ververs() {
+  $("#teller").textContent = inbox().length;
+  if (document.body.classList.contains("lijst-open")) renderLijst();
+}
+
+function renderLijst() {
+  const ul = $("#lijst");
+  const voet = $("#lijstVoet");
+  let items = tab === "inbox" ? inbox() : prullenmand();
+  if (zoekterm) {
+    const z = zoekterm.toLowerCase();
+    items = items.filter((n) => n.tekst.toLowerCase().includes(z));
+  }
+  ul.replaceChildren(
+    ...items.map((n) => {
+      const { titel, rest } = kop(n);
+      if (tab === "inbox") {
+        return el("li", { class: "item" + (n.id === huidigId ? " huidig" : "") },
+          el("button", { class: "itemtekst", onclick: () => openNotitie(n.id) },
+            el("b", {}, titel), el("span", {}, `${wanneer(n.aangepast)}${rest ? " · " + rest : ""}`)),
+          el("button", { class: "knop weg", title: "Naar de prullenmand", "aria-label": "Naar de prullenmand", onclick: () => naarPrullenmand(n.id) }, "🗑"));
+      }
+      const dagen = Math.max(0, Math.ceil((n.verwijderd + BEWAARDAGEN * DAG - Date.now()) / DAG));
+      return el("li", { class: "item" },
+        el("div", { class: "itemtekst" }, el("b", {}, titel), el("span", {}, `nog ${dagen} ${dagen === 1 ? "dag" : "dagen"}${rest ? " · " + rest : ""}`)),
+        el("button", { class: "knop terug", onclick: () => terugzetten(n.id) }, "Terugzetten"),
+        el("button", { class: "knop weg", title: "Definitief verwijderen", "aria-label": "Definitief verwijderen", onclick: () => definitiefVerwijderen(n.id) }, "✕"));
+    })
+  );
+  if (!items.length) {
+    const leeg = zoekterm ? "Niets gevonden" : tab === "inbox" ? "De inbox is leeg 🎉" : "De prullenmand is leeg";
+    ul.append(el("li", { class: "leeg" }, leeg));
+  }
+  if (tab === "inbox") {
+    const aantal = inbox().length;
+    voet.replaceChildren(el("span", {}, aantal === 1 ? "1 notitie in de inbox" : `${aantal} notities in de inbox`));
+  } else {
+    voet.replaceChildren(
+      el("span", {}, `Na ${BEWAARDAGEN} dagen automatisch verwijderd`),
+      el("button", { class: "link gevaar", onclick: prullenmandLegen }, "Prullenmand legen"));
+  }
+}
+
+function renderActies() {
+  const groepen = new Map();
+  for (const actie of instellingen.acties) {
+    const g = actie.groep || "Acties";
+    if (!groepen.has(g)) groepen.set(g, []);
+    groepen.get(g).push(actie);
+  }
+  $("#acties").replaceChildren(
+    ...[...groepen].flatMap(([naam, acties]) => [
+      el("h3", {}, naam),
+      el("div", { class: "groep" },
+        ...acties.map((a) => el("button", { class: "actie", onclick: () => voerUit(a) }, el("span", { class: "ico" }, a.icoon || "•"), a.naam))),
+    ])
+  );
+}
+
+function wisselPaneel(paneel) {
+  const klasse = paneel + "-open";
+  const open = !document.body.classList.contains(klasse);
+  if (smal()) sluitPanelen();
+  document.body.classList.toggle(klasse, open);
+  if (!smal()) {
+    schrijf(SLEUTEL.weergave, {
+      lijst: document.body.classList.contains("lijst-open"),
+      acties: document.body.classList.contains("acties-open"),
+    });
+  }
+  if (open && paneel === "lijst") renderLijst();
+}
+function sluitPanelen() {
+  document.body.classList.remove("lijst-open", "acties-open");
+}
+function pasWeergaveToe() {
+  if (smal()) return sluitPanelen();
+  const w = leesJSON(SLEUTEL.weergave, { lijst: true, acties: true });
+  document.body.classList.toggle("lijst-open", !!w.lijst);
+  document.body.classList.toggle("acties-open", !!w.acties);
+  ververs();
+}
+
+let toastTimer = null;
+function toast(tekst, knop = "", bijKlik = null) {
+  const t = $("#toast");
+  t.querySelector("span").textContent = tekst;
+  const b = t.querySelector("button");
+  b.textContent = knop;
+  b.onclick = () => { t.hidden = true; bijKlik?.(); };
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, knop ? 7000 : 3000);
+}
+
+// ── Instellingen ───────────────────────────────────────────────
+const dlg = $("#dlgInstellingen");
+const frm = $("#frmInstellingen");
+
+function vulInstellingen(acties = instellingen.acties) {
+  frm.kluis.value = instellingen.kluis;
+  frm.nieuwNaMinuten.value = instellingen.nieuwNaMinuten;
+  frm.acties.value = JSON.stringify(acties, null, 2);
+  $("#fout").textContent = "";
+}
+
+function controleerActies(acties) {
+  if (!Array.isArray(acties)) throw new Error("De acties moeten een lijst zijn: [ … ]");
+  acties.forEach((a, i) => {
+    if (!a || typeof a !== "object" || !a.naam) throw new Error(`Actie ${i + 1} mist een "naam"`);
+    bouwUri(a, "Test\nregel");
+  });
+}
+
+$("#btnInstellingen").addEventListener("click", () => { vulInstellingen(); dlg.showModal(); });
+$("#btnStandaard").addEventListener("click", () => vulInstellingen(STANDAARD_ACTIES));
+frm.addEventListener("submit", (e) => {
+  if (e.submitter?.value !== "opslaan") return;
+  try {
+    const acties = JSON.parse(frm.acties.value);
+    const vorige = instellingen;
+    instellingen = { kluis: frm.kluis.value.trim(), nieuwNaMinuten: Number(frm.nieuwNaMinuten.value) || 0, acties };
+    try {
+      controleerActies(acties);
+    } catch (fout) {
+      instellingen = vorige;
+      throw fout;
+    }
+    schrijf(SLEUTEL.instellingen, instellingen);
+    renderActies();
+    toast("Instellingen bewaard");
+  } catch (fout) {
+    e.preventDefault();
+    $("#fout").textContent = fout.message;
+  }
+});
+
+// ── Gebeurtenissen ─────────────────────────────────────────────
+editor.addEventListener("input", () => {
+  const n = huidige();
+  n.tekst = editor.value;
+  n.aangepast = Date.now();
+  bewaarStraks();
+});
+$("#btnLijst").addEventListener("click", () => wisselPaneel("lijst"));
+$("#btnActies").addEventListener("click", () => wisselPaneel("acties"));
+$("#btnNieuw").addEventListener("click", nieuweNotitie);
+$("#btnWeg").addEventListener("click", () => {
+  const n = huidige();
+  if (isLeeg(n)) return toast("De notitie is al leeg");
+  naarPrullenmand(n.id);
+});
+document.querySelectorAll("[data-sluit]").forEach((e) => e.addEventListener("click", sluitPanelen));
+document.querySelectorAll(".segment button").forEach((b) =>
+  b.addEventListener("click", () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll(".segment button").forEach((x) => x.classList.toggle("actief", x === b));
+    renderLijst();
+  })
+);
+$("#zoek").addEventListener("input", (e) => { zoekterm = e.target.value.trim(); renderLijst(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && smal()) sluitPanelen();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    verborgenSinds = Date.now();
+    bewaar();
+  } else {
+    opruimen();
+    nieuwNaPauze(verborgenSinds);
+    toonHuidige();
+  }
+});
+window.addEventListener("pagehide", bewaar);
+// Een tweede venster (bijv. op de Mac) houdt zo dezelfde stand bij.
+window.addEventListener("storage", (e) => {
+  if (e.key === SLEUTEL.notities) {
+    notities = leesJSON(SLEUTEL.notities, []);
+    if (document.activeElement !== editor) toonHuidige();
+    else ververs();
+  }
+  if (e.key === SLEUTEL.instellingen) {
+    instellingen = { ...STANDAARD_INSTELLINGEN, ...leesJSON(SLEUTEL.instellingen, {}) };
+    renderActies();
+  }
+});
+smalMedia.addEventListener("change", pasWeergaveToe);
+
+// Op iOS krimpt het scherm niet mee met het toetsenbord; zo blijft de cursor in beeld.
+if (window.visualViewport) {
+  const pas = () => {
+    document.documentElement.style.setProperty("--hoogte", visualViewport.height + "px");
+    window.scrollTo(0, 0);
+  };
+  visualViewport.addEventListener("resize", pas);
+  pas();
+}
+
+// ── Start ──────────────────────────────────────────────────────
+opruimen();
+nieuwNaPauze(null);
+toonHuidige();
+bewaar();
+renderActies();
+pasWeergaveToe();
+if (!smal()) editor.focus();
+navigator.storage?.persist?.().catch(() => {});
+if ("serviceWorker" in navigator && /^https:|^http:\/\/localhost/.test(location.href)) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}

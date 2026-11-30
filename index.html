@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Klad</title>
+<meta name="description" content="Tijdelijke inbox die notities doorzet naar Obsidian">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Klad">
+<meta name="theme-color" content="#faf8f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <button id="btnLijst" class="knop" title="Inbox en prullenmand" aria-label="Inbox en prullenmand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    <span id="teller" class="teller">0</span>
+  </button>
+  <div class="titel">Klad</div>
+  <button id="btnWeg" class="knop" title="Naar de prullenmand" aria-label="Naar de prullenmand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
+  </button>
+  <button id="btnNieuw" class="knop" title="Nieuwe notitie" aria-label="Nieuwe notitie">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button id="btnActies" class="knop accent" title="Doorzetten naar Obsidian">Doorzetten</button>
+</header>
+
+<main>
+  <textarea id="editor" placeholder="Begin met typen…" spellcheck="true" autocapitalize="sentences" aria-label="Notitie"></textarea>
+</main>
+
+<aside id="paneelLijst" class="paneel" aria-label="Notities">
+  <div class="paneelkop">
+    <div class="segment" role="tablist">
+      <button data-tab="inbox" class="actief" role="tab">Inbox</button>
+      <button data-tab="prullenmand" role="tab">Prullenmand</button>
+    </div>
+    <button class="knop sluit" data-sluit aria-label="Sluiten">✕</button>
+  </div>
+  <input id="zoek" class="zoek" type="search" placeholder="Zoeken" autocomplete="off" aria-label="Zoeken">
+  <ul id="lijst" class="lijst"></ul>
+  <div id="lijstVoet" class="voet"></div>
+</aside>
+
+<aside id="paneelActies" class="paneel" aria-label="Acties">
+  <div class="paneelkop">
+    <strong>Doorzetten naar Obsidian</strong>
+    <button class="knop sluit" data-sluit aria-label="Sluiten">✕</button>
+  </div>
+  <div id="acties" class="acties"></div>
+  <div class="voet"><button id="btnInstellingen" class="link">Instellingen</button></div>
+</aside>
+
+<div class="scherm" data-sluit></div>
+
+<dialog id="dlgInstellingen">
+  <form method="dialog" id="frmInstellingen">
+    <h2>Instellingen</h2>
+    <label>Naam van je kluis
+      <input name="kluis" required autocomplete="off">
+    </label>
+    <label>Nieuwe notitie als de app zo veel minuten weg was (0 = nooit)
+      <input name="nieuwNaMinuten" type="number" min="0" step="1">
+    </label>
+    <label>Acties (JSON)
+      <textarea name="acties" rows="14" spellcheck="false" autocapitalize="off"></textarea>
+    </label>
+    <p class="hint">Soorten: <code>template</code> (Templater-template met een "Create"-sneltoets, eventueel met <code>extra</code>-parameters), <code>dagnotitie</code> (regels met tijd onder een <code>kop</code> in de dagnotitie) en <code>notitie</code> (nieuw bestand in <code>map</code>).</p>
+    <p id="fout" class="fout" role="alert"></p>
+    <div class="knoppen">
+      <button type="button" id="btnStandaard" class="link">Standaardacties terugzetten</button>
+      <span class="ruimte"></span>
+      <button value="annuleer" formnovalidate class="knop">Annuleren</button>
+      <button value="opslaan" class="knop accent">Opslaan</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden><span></span><button type="button"></button></div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+:root {
+  --bg: #faf8f3;
+  --vlak: #ffffff;
+  --tekst: #1d1d1f;
+  --zacht: #6e6e73;
+  --lijn: #e4e0d6;
+  --accent: #1f6f6b;
+  --accent-tekst: #ffffff;
+  --kies: #e6f0ef;
+  --gevaar: #b3261e;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e;
+    --vlak: #2a2a2c;
+    --tekst: #f2f2f7;
+    --zacht: #a1a1a6;
+    --lijn: #3a3a3c;
+    --accent: #5cc0b5;
+    --accent-tekst: #0b1f1d;
+    --kies: #23403d;
+    --gevaar: #ff6b60;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  height: var(--hoogte, 100dvh);
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--tekst);
+  font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "bar bar bar" "lijst editor acties";
+}
+
+/* ── Balk ─────────────────────────────────────────── */
+.bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 8px) 4px calc(env(safe-area-inset-left) + 8px);
+  border-bottom: 1px solid var(--lijn);
+  background: var(--bg);
+}
+.bar .titel { flex: 1; text-align: center; font-weight: 600; font-size: 15px; color: var(--zacht); }
+.knop {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.knop:hover { background: var(--kies); }
+.knop.accent { background: var(--accent); color: var(--accent-tekst); font-weight: 600; padding: 0 14px; min-height: 38px; }
+.knop svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.teller { font-size: 14px; font-variant-numeric: tabular-nums; }
+.link { appearance: none; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; cursor: pointer; padding: 8px 0; }
+
+/* ── Editor ───────────────────────────────────────── */
+main { grid-area: editor; display: flex; min-height: 0; }
+#editor {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.55;
+  padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+/* ── Panelen ──────────────────────────────────────── */
+.paneel { display: none; flex-direction: column; min-height: 0; background: var(--vlak); }
+#paneelLijst { grid-area: lijst; }
+#paneelActies { grid-area: acties; }
+body.lijst-open #paneelLijst,
+body.acties-open #paneelActies { display: flex; }
+.scherm { display: none; position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, .3); }
+
+.paneelkop { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; min-height: 56px; }
+.paneelkop strong { font-size: 16px; }
+.segment { display: flex; background: var(--bg); border-radius: 9px; padding: 2px; flex: 1; }
+.segment button {
+  flex: 1; border: 0; background: transparent; color: var(--zacht); font: inherit; font-size: 14px;
+  padding: 6px 8px; border-radius: 7px; cursor: pointer;
+}
+.segment button.actief { background: var(--vlak); color: var(--tekst); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.zoek {
+  margin: 0 12px 8px; padding: 8px 12px; border: 1px solid var(--lijn); border-radius: 10px;
+  background: var(--bg); color: inherit; font: inherit; font-size: 16px;
+}
+
+.lijst { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+.item { display: flex; align-items: stretch; border-top: 1px solid var(--lijn); }
+.item.huidig { background: var(--kies); }
+.itemtekst {
+  flex: 1; min-width: 0; text-align: left; border: 0; background: none; color: inherit; font: inherit;
+  padding: 10px 6px 10px 14px; cursor: pointer;
+}
+.itemtekst b, .itemtekst span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemtekst b { font-size: 16px; font-weight: 600; }
+.itemtekst span { font-size: 14px; color: var(--zacht); }
+.item .knop { color: var(--zacht); min-width: 44px; border-radius: 0; }
+.item .knop.terug { color: var(--accent); font-size: 14px; }
+.item .knop.weg:hover { color: var(--gevaar); }
+.leeg { padding: 32px 16px; text-align: center; color: var(--zacht); }
+.voet {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--lijn); font-size: 13px; color: var(--zacht);
+}
+.voet .link.gevaar { color: var(--gevaar); }
+
+.acties { overflow-y: auto; flex: 1; padding: 0 12px 12px; }
+.acties h3 { margin: 14px 2px 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--zacht); }
+.groep { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.actie {
+  display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 10px;
+  border: 1px solid var(--lijn); border-radius: 10px; background: var(--bg); color: inherit;
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.actie:hover { border-color: var(--accent); }
+.actie:active { background: var(--kies); }
+.actie .ico { font-size: 18px; width: 22px; text-align: center; flex: none; }
+
+/* ── Breed scherm: panelen als kolommen ───────────── */
+@media (min-width: 900px) {
+  .paneel { width: 300px; border-right: 1px solid var(--lijn); }
+  #paneelActies { width: 290px; border-right: 0; border-left: 1px solid var(--lijn); }
+  .sluit, .scherm { display: none !important; }
+  #editor { padding: 28px 40px; max-width: 860px; margin: 0 auto; }
+}
+/* ── Smal scherm: panelen schuiven over de editor ─── */
+@media (max-width: 899px) {
+  .paneel {
+    position: fixed; top: 0; bottom: 0; z-index: 20; width: min(88vw, 380px);
+    padding-top: env(safe-area-inset-top); box-shadow: 0 0 40px rgba(0, 0, 0, .25);
+  }
+  #paneelLijst { left: 0; padding-left: env(safe-area-inset-left); }
+  #paneelActies { right: 0; padding-right: env(safe-area-inset-right); }
+  body.lijst-open .scherm, body.acties-open .scherm { display: block; }
+  .bar .titel { visibility: hidden; }
+}
+
+/* ── Melding ──────────────────────────────────────── */
+.toast {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 40; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px);
+  padding: 10px 12px 10px 16px; border-radius: 12px; background: #2c2c2e; color: #fff; font-size: 15px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+}
+.toast[hidden] { display: none; }
+.toast button { border: 0; background: none; color: #7fd8cd; font: inherit; font-weight: 600; cursor: pointer; padding: 4px; }
+.toast button:empty { display: none; }
+
+/* ── Instellingen ─────────────────────────────────── */
+dialog {
+  width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0;
+  border: 1px solid var(--lijn); border-radius: 14px; background: var(--vlak); color: var(--tekst);
+}
+dialog::backdrop { background: rgba(0, 0, 0, .35); }
+dialog form { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
+dialog h2 { margin: 0; font-size: 20px; }
+dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--zacht); }
+dialog input, dialog textarea {
+  padding: 8px 10px; border: 1px solid var(--lijn); border-radius: 8px; background: var(--bg);
+  color: var(--tekst); font: inherit; font-size: 16px;
+}
+dialog textarea { font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.4; min-height: 220px; }
+.hint { margin: 0; font-size: 13px; color: var(--zacht); }
+.fout { margin: 0; font-size: 14px; color: var(--gevaar); }
+.fout:empty { display: none; }
+.knoppen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ruimte { flex: 1; }

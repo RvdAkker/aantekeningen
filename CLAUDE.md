@@ -1,0 +1,21 @@
+# Klad
+
+Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanced URI doorzet naar de Obsidian-kluis "SecondBrain". Voertaal Nederlands.
+
+## Opzet
+- Statisch: `index.html`, `style.css`, `app.js`, `sw.js` (offline), `manifest.webmanifest`, iconen. Geen build-stap.
+- Opslag lokaal per apparaat in `localStorage` (`klad.*`). Bewust geen synchronisatie.
+- Alleen inbox en prullenmand; prullenmand wordt na 30 dagen geleegd. Doorgezette notities gaan naar de prullenmand (vangnet, met "Ongedaan maken").
+- Na een pauze van `nieuwNaMinuten` (standaard 2) start de app met een lege notitie.
+
+## Acties (`STANDAARD_ACTIES` in app.js, aan te passen via Instellingen)
+- `template`: `obsidian://adv-uri?vault=…&commandid=templater-obsidian:create-<pad>&text=<2x gecodeerd>` plus `extra`-parameters (bijv. `context`, `prio` voor taken). Het template moet in Templater › Template hotkeys staan met "create" aan.
+- `dagnotitie`: `daily=true&heading=<kop>&mode=append`, elke regel wordt `- HH:mm: regel`.
+- `notitie`: `filepath=<map>/<titel>.md&data=…&mode=new`.
+
+## Templates in de kluis
+Templates in `x/0.templates/` (Persoon, Organisatie, Boek, Film, Podcast, Droom, taken/Taak, taken/Ooit-misschien) beginnen met het blok "Externe invoer via Advanced URI". Dat leest `text` (Klad/Drafts: eerste regel = titel, de rest = aantekeningen) of `naam` (Opdrachten-app). Zonder invoer stellen ze de gewone vragen.
+
+## Let op
+- Verhoog `VERSIE` in `sw.js` bij elke wijziging, anders blijft de oude versie in de cache.
+- Lokaal testen: `python3 -m http.server 8765` in deze map, dan http://localhost:8765.
