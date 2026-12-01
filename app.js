@@ -49,14 +49,14 @@ const STANDAARD_ACTIES = [
   { groep: "Kennis", naam: "Film/serie", icoon: "🎬", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎬 Film, serie, docu of show.md" },
   { groep: "Kennis", naam: "Podcast", icoon: "🎙️", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎙️ Podcast.md" },
   { groep: "Kennis", naam: "Locatie", icoon: "📍", alleenIcoon: true, soort: "template", template: TEMPLATES + "📍 Locatie.md", extra: { snel: "ja" } },
+  { groep: "Ideeën", naam: "Grap", icoon: "🎭", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎭 Grap en comedy.md" },
   { groep: "Ideeën", naam: "Goed idee", icoon: "💡", alleenIcoon: true, soort: "notitie", map: "1. Persoonlijk/6.💡ideeën", link: "⭕️ Bron - goedidee" },
-  { groep: "Ideeën", naam: "Uitspraak", icoon: "📣", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - uitspraak" },
   { groep: "Ideeën", naam: "Blogidee", icoon: "📄", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - blogidee" },
   { groep: "Ideeën", naam: "6 word story", icoon: "6️⃣", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Sixword" },
   { groep: "Ideeën", naam: "Inbox (+)", icoon: "📥", alleenIcoon: true, soort: "notitie", map: "+" },
+  { groep: "Ideeën", naam: "Uitspraak", icoon: "📣", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - uitspraak" },
   { groep: "Ideeën", naam: "Verlanglijst", icoon: "🎁", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Verlanglijst" },
   { groep: "Ideeën", naam: "Droom", icoon: "💭", alleenIcoon: true, soort: "template", template: TEMPLATES + "💭 Droom.md", extra: { snel: "ja" } },
-  { groep: "Ideeën", naam: "Grap", icoon: "🎭", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎭 Grap en comedy.md" },
 ];
 const STANDAARD_INSTELLINGEN = { kluis: "SecondBrain", nieuwNaMinuten: 2, acties: STANDAARD_ACTIES };
 
