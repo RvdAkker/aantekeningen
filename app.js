@@ -648,8 +648,38 @@ frm.addEventListener("submit", (e) => {
   }
 });
 
+// ── Opsommingen ────────────────────────────────────────────────
+// Na Enter op een regel met "- ", "* ", "+ ", "• ", "1. " of "1) " (ook met "[ ] ") komt hetzelfde
+// teken of het volgende nummer op de nieuwe regel. Enter op een leeg item haalt het teken weg.
+// Dit gebeurt ná de gewone Enter (input-gebeurtenis), zodat autocorrectie op iOS gewoon werkt.
+const LIJSTREGEL = /^(\s*)(?:([-*+•])|(\d+)([.)]))(\s+)(\[[ xX]\]\s+)?(.*)$/;
+function zetTekstIn(van, tot, tekst) {
+  editor.setSelectionRange(van, tot);
+  // execCommand houdt ongedaan maken (⌘Z) intact; anders gewoon vervangen.
+  const gelukt = tekst ? document.execCommand("insertText", false, tekst) : document.execCommand("delete");
+  if (!gelukt) {
+    editor.setRangeText(tekst, van, tot, "end");
+    editor.dispatchEvent(new Event("input"));
+  }
+}
+function vervolgLijst() {
+  const pos = editor.selectionStart;
+  const tekst = editor.value;
+  if (pos !== editor.selectionEnd || tekst[pos - 1] !== "\n") return;
+  const begin = tekst.lastIndexOf("\n", pos - 2) + 1;
+  const m = tekst.slice(begin, pos - 1).match(LIJSTREGEL);
+  if (!m) return;
+  const [, inspring, teken, nummer, scheiding, spatie, vakje, rest] = m;
+  const einde = tekst.indexOf("\n", pos);
+  const naCursor = tekst.slice(pos, einde < 0 ? tekst.length : einde);
+  if (!rest.trim() && !naCursor.trim()) return zetTekstIn(begin, pos, ""); // leeg item: lijst stoppen
+  zetTekstIn(pos, pos, inspring + (teken || `${Number(nummer) + 1}${scheiding}`) + spatie + (vakje ? "[ ] " : ""));
+}
+const isEnter = (e) => e.inputType === "insertLineBreak" || e.inputType === "insertParagraph" || (e.inputType === "insertText" && e.data === "\n");
+
 // ── Gebeurtenissen ─────────────────────────────────────────────
-editor.addEventListener("input", () => {
+editor.addEventListener("input", (e) => {
+  if (isEnter(e) && !e.isComposing) vervolgLijst();
   const n = huidige();
   n.tekst = editor.value;
   n.aangepast = Date.now();
