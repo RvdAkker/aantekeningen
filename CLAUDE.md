@@ -11,7 +11,7 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - Na een pauze van `nieuwNaMinuten` (standaard 2) start de app met een lege notitie.
 
 ## Acties (`STANDAARD_ACTIES` in app.js, aan te passen via Instellingen)
-- `template`: `obsidian://adv-uri?vault=…&commandid=templater-obsidian:create-<pad>&text=<2x gecodeerd>` plus `extra`-parameters (bijv. `context`, `prio` voor taken). Het template moet in Templater › Template hotkeys staan met "create" aan.
+- `template`: `obsidian://adv-uri?vault=…&commandid=templater-obsidian:create-<pad>&text=<2x gecodeerd>` plus `bron=aantekeningenapp` (vult `brontaak` in Taak en Ooit-misschien) en `extra`-parameters (bijv. `context`, `prio` voor taken; `snel: "ja"` slaat in het Taak-template de vragen over project, tijd en motivatie over, gebruikt door 📞 Telefoon met prio 4). Het template moet in Templater › Template hotkeys staan met "create" aan.
 - `dagnotitie`: `daily=true&heading=<kop>&mode=append`, elke regel wordt `- HH:mm: regel`.
 - `notitie`: `filepath=<map>/<titel>.md&data=…&mode=new`. Frontmatter `aangemaakt`/`aangepast`/`status: aangemaakt`, H1 = eerste regel, dan de rest, dan wikilink(s) uit `link`. Gebruikt voor + inbox, Goed idee (`1. Persoonlijk/6.💡ideeën`) en Uitspraak, Blogidee, 6 word story, Verlanglijst (`2. Kennis/1.🗄️referenties`).
 - `alleenIcoon: true`: opeenvolgende acties komen samen in een emoji-raster (tot 6 per rij, daarboven gelijk verdeeld: 8 → 2 × 4). Inmiddels hebben alle acties alleen een emoji (vaste hoogte 46px). `nieuweRij: true` begint een eigen rij (👊💪👍 onder de taken).

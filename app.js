@@ -32,7 +32,7 @@ const STANDAARD_ACTIES = [
   { groep: "Dagnotitie", naam: "Reflectie", icoon: "🟠", alleenIcoon: true, soort: "dagnotitie", kop: "Reflecties" },
   { groep: "Dagnotitie", naam: "Aantekening", icoon: "⛔️", alleenIcoon: true, soort: "dagnotitie", kop: "LOG" },
   { groep: "Taken", naam: "Taak", icoon: "✅", alleenIcoon: true, soort: "template", template: TAAK },
-  { groep: "Taken", naam: "Telefoon", icoon: "📞", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "telefoon" } },
+  { groep: "Taken", naam: "Telefoon", icoon: "📞", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "telefoon", prio: "4", snel: "ja" } },
   { groep: "Taken", naam: "Bericht", icoon: "💬", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "bericht" } },
   { groep: "Taken", naam: "Nadenken", icoon: "🐔", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "nadenken" } },
   { groep: "Taken", naam: "Opvolgen", icoon: "⬇️", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "opvolgen" } },
@@ -224,7 +224,8 @@ function bouwUri(actie, tekst) {
       // De tekst gaat dubbel gecodeerd mee: Obsidian decodeert één keer, het template de tweede keer.
       // Zo komen tekens als % en & altijd heel aan.
       let uri = `${basis}&commandid=${enc("templater-obsidian:create-" + actie.template)}&text=${enc(enc(tekst))}`;
-      for (const [k, v] of Object.entries(actie.extra || {})) uri += `&${enc(k)}=${enc(v)}`;
+      // "bron" vult in de taaktemplates het veld "brontaak"; "snel=ja" slaat daar de vragen over project, tijd en motivatie over.
+      for (const [k, v] of Object.entries({ bron: "aantekeningenapp", ...actie.extra })) uri += `&${enc(k)}=${enc(v)}`;
       return uri;
     }
     case "dagnotitie": {
