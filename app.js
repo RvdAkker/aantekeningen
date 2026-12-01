@@ -280,9 +280,9 @@ function verstuur(n, uri, melding) {
   toast(melding, "Ongedaan maken", () => terugzetten(id));
 }
 
-// ── Boeken en podcasts ─────────────────────────────────────────
+// ── Boeken ─────────────────────────────────────────────────────
 // De lijst komt uit Obsidian via het klembord (zie LEESLIJST_NOTITIE).
-// Kiezen = de notitie als opsomming achteraan de boek- of podcastnotitie zetten.
+// Kiezen = de notitie als opsomming achteraan de boeknotitie zetten.
 function voegToeAan(item) {
   const n = huidige();
   const tekst = n.tekst.trim();
@@ -307,7 +307,7 @@ function renderLeeslijst() {
           el("button", { class: "actie", title: i.naam, onclick: () => voegToeAan(i) }, el("span", { class: "tekst" }, i.naam))))
       : el("p", { class: "uitleg" }, "Geen"),
   ];
-  $("#leeslijst").replaceChildren(...groep("Boeken die ik nu lees", lijst.boeken), ...groep("Laatste podcasts", lijst.podcasts));
+  $("#leeslijst").replaceChildren(...groep("Boeken die ik nu lees", lijst.boeken));
 }
 
 async function plakLeeslijst() {
@@ -317,14 +317,14 @@ async function plakLeeslijst() {
   } catch {
     /* geen toegang of geen JSON */
   }
-  if (!lijst || lijst.aantekeningen !== "leeslijst" || !Array.isArray(lijst.boeken) || !Array.isArray(lijst.podcasts)) {
+  if (!lijst || lijst.aantekeningen !== "leeslijst" || !Array.isArray(lijst.boeken)) {
     return toast("Op het klembord staat geen leeslijst");
   }
   const geldig = (i) => i && typeof i.naam === "string" && typeof i.pad === "string" && i.pad.endsWith(".md");
-  lijst = { aantekeningen: "leeslijst", bijgewerkt: String(lijst.bijgewerkt || ""), boeken: lijst.boeken.filter(geldig), podcasts: lijst.podcasts.filter(geldig) };
+  lijst = { aantekeningen: "leeslijst", bijgewerkt: String(lijst.bijgewerkt || ""), boeken: lijst.boeken.filter(geldig) };
   schrijf(SLEUTEL.leeslijst, lijst);
   renderLeeslijst();
-  toast(`Lijst bijgewerkt: ${lijst.boeken.length} boeken, ${lijst.podcasts.length} podcasts`);
+  toast(`Lijst bijgewerkt: ${lijst.boeken.length} boeken`);
 }
 
 // Het rechterpaneel toont de acties of de leeslijst.
@@ -338,7 +338,7 @@ function wisselRechts(modus) {
 }
 function toonModus() {
   const lees = paneelModus === "leeslijst";
-  $("#paneelTitel").textContent = lees ? "Boeken en podcasts" : "Doorzetten naar Obsidian";
+  $("#paneelTitel").textContent = lees ? "Boeken" : "Doorzetten naar Obsidian";
   $("#acties").hidden = lees;
   $("#voetActies").hidden = lees;
   $("#leeslijst").hidden = !lees;

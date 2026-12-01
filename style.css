@@ -149,7 +149,7 @@ body.acties-open #paneelActies { display: flex; }
 .actie:active { background: var(--kies); }
 .actie .ico { font-size: 18px; width: 22px; text-align: center; flex: none; }
 .groep + .groep { margin-top: 6px; }
-/* Tabblad boeken en podcasts */
+/* Tabblad boeken */
 .leesgroep { display: flex; flex-direction: column; gap: 6px; }
 .leesgroep .actie { min-width: 0; }
 .leesgroep .tekst { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
