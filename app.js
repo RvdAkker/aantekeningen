@@ -749,9 +749,12 @@ document.addEventListener("visibilitychange", () => {
     opruimen();
     nieuwNaPauze(verborgenSinds);
     toonHuidige();
+    cursorInNotitie();
   }
 });
 window.addEventListener("pagehide", bewaar);
+// Terug naar het venster (bijv. ⌘Tab op de Mac): cursor weer in de notitie.
+window.addEventListener("focus", () => cursorInNotitie());
 // Een tweede venster (bijv. op de Mac) houdt zo dezelfde stand bij.
 window.addEventListener("storage", (e) => {
   if (e.key === SLEUTEL.notities) {
@@ -788,6 +791,22 @@ if (window.visualViewport) {
   pas();
 }
 
+// Cursor meteen in de notitie, bij het openen en bij terugkomen in de app. Niet als je in een
+// ander veld zit, Instellingen open is of een paneel over de notitie ligt.
+// Op iPhone en iPad laat iOS het toetsenbord zonder tik niet verschijnen.
+function cursorInNotitie({ naarEinde = false } = {}) {
+  if (dlg.open || document.hidden) return;
+  if (smal() && document.body.matches(".lijst-open, .acties-open")) return;
+  const actief = document.activeElement;
+  if (actief && actief !== editor && actief.matches("input, textarea, select")) return;
+  editor.focus({ preventScroll: true });
+  if (naarEinde) {
+    const eind = editor.value.length;
+    editor.setSelectionRange(eind, eind);
+    editor.scrollTop = editor.scrollHeight;
+  }
+}
+
 // ── Start ──────────────────────────────────────────────────────
 opruimen();
 nieuwNaPauze(null);
@@ -796,7 +815,7 @@ bewaar();
 renderActies();
 renderSnelmenu();
 pasWeergaveToe();
-if (!smal()) editor.focus();
+cursorInNotitie({ naarEinde: true });
 navigator.storage?.persist?.().catch(() => {});
 if ("serviceWorker" in navigator && /^https:|^http:\/\/localhost/.test(location.href)) {
   // Is er een nieuwe versie geïnstalleerd, dan één keer herladen zodat je die meteen ziet.
