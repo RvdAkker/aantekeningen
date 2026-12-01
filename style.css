@@ -103,7 +103,7 @@ main { grid-area: editor; display: flex; flex-direction: column; min-height: 0; 
 .snelmenu {
   flex: none;
   display: flex;
-  gap: 6px;
+  gap: 4px;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -113,7 +113,7 @@ main { grid-area: editor; display: flex; flex-direction: column; min-height: 0; 
   border-top: 1px solid var(--lijn);
   background: var(--bar);
 }
-.snelmenu .actie { flex: 1 0 48px; max-width: 64px; height: 46px; min-height: 0; padding: 0; justify-content: center; }
+.snelmenu .actie { flex: 1 0 40px; max-width: 56px; height: 46px; min-height: 0; padding: 0; justify-content: center; }
 /* Passen ze allemaal, dan staan ze in het midden; anders schuift de balk vanaf de eerste. */
 .snelmenu .actie:first-child { margin-left: auto; }
 .snelmenu .actie:last-child { margin-right: auto; }
