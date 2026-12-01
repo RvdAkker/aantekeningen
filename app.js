@@ -13,6 +13,7 @@ const SLEUTEL = {
   weergave: "klad.weergave",
   leeslijst: "klad.leeslijst",
   snelmenu: "klad.snelmenu", // namen van de acties in het snelmenu
+  boekvolgorde: "klad.boekvolgorde", // paden van de boeken in de eigen volgorde
 };
 const DAG = 24 * 60 * 60 * 1000;
 const BEWAARDAGEN = 30;
@@ -293,6 +294,33 @@ function voegToeAan(item) {
   verstuur(n, uri, `Toegevoegd aan ${item.naam}`);
 }
 
+// De eigen volgorde staat los van de lijst (klad.boekvolgorde, op pad), zodat hij blijft
+// na opnieuw plakken. Boeken die er nog niet in staan, komen achteraan.
+function gesorteerdeBoeken() {
+  const boeken = leesJSON(SLEUTEL.leeslijst, null)?.boeken;
+  if (!Array.isArray(boeken)) return [];
+  const volgorde = leesJSON(SLEUTEL.boekvolgorde, []);
+  const plek = new Map((Array.isArray(volgorde) ? volgorde : []).map((pad, i) => [pad, i]));
+  return boeken
+    .map((boek, i) => ({ boek, i }))
+    .sort((a, b) => (plek.get(a.boek.pad) ?? Infinity) - (plek.get(b.boek.pad) ?? Infinity) || a.i - b.i)
+    .map((x) => x.boek);
+}
+function verplaatsBoek(pad, stap) {
+  const paden = gesorteerdeBoeken().map((b) => b.pad);
+  const i = paden.indexOf(pad);
+  const j = i + stap;
+  if (i < 0 || j < 0 || j >= paden.length) return;
+  [paden[i], paden[j]] = [paden[j], paden[i]];
+  schrijf(SLEUTEL.boekvolgorde, paden);
+  renderLeeslijst();
+  renderActies();
+  // Focus op dezelfde pijl, zodat je met het toetsenbord kunt doorschuiven.
+  [...document.querySelectorAll("#leeslijst .sorteerrij .knop")]
+    .find((k) => k.dataset.pad === pad && k.dataset.stap === String(stap) && !k.disabled)?.focus();
+}
+
+let boekenSorteren = false;
 function renderLeeslijst() {
   const lijst = leesJSON(SLEUTEL.leeslijst, null);
   $("#leeslijstDatum").textContent = lijst?.bijgewerkt ? `Bijgewerkt ${lijst.bijgewerkt}` : "";
@@ -301,14 +329,24 @@ function renderLeeslijst() {
       "Nog geen lijst. Tik op ‘Ververs in Obsidian’, tik daar op de kopieerknop en kom terug om ‘Plak lijst’ te kiezen."));
     return;
   }
-  const groep = (kop, items) => [
-    el("h3", {}, kop),
-    items.length
-      ? el("div", { class: "leesgroep" }, ...items.map((i) =>
-          el("button", { class: "actie", title: i.naam, onclick: () => voegToeAan(i) }, el("span", { class: "tekst" }, i.naam))))
-      : el("p", { class: "uitleg" }, "Geen"),
-  ];
-  $("#leeslijst").replaceChildren(...groep("Boeken die ik nu lees", lijst.boeken));
+  const boeken = gesorteerdeBoeken();
+  const sorteren = boekenSorteren && boeken.length > 1;
+  const kop = el("div", { class: "kopregel" }, el("h3", {}, "Boeken die ik nu lees"),
+    ...(boeken.length > 1
+      ? [el("button", { class: "link", onclick: () => { boekenSorteren = !sorteren; renderLeeslijst(); } }, sorteren ? "Klaar" : "Volgorde")]
+      : []));
+  const pijl = (i, n, stap) =>
+    el("button", {
+      class: "knop", "data-pad": i.pad, "data-stap": String(stap),
+      title: stap < 0 ? "Omhoog" : "Omlaag", "aria-label": `${i.naam} ${stap < 0 ? "omhoog" : "omlaag"}`,
+      ...((stap < 0 ? n === 0 : n === boeken.length - 1) ? { disabled: "" } : {}),
+      onclick: () => verplaatsBoek(i.pad, stap),
+    }, stap < 0 ? "↑" : "↓");
+  const rij = (i, n) => sorteren
+    ? el("div", { class: "sorteerrij" }, el("span", { class: "tekst", title: i.naam }, i.naam), pijl(i, n, -1), pijl(i, n, 1))
+    : el("button", { class: "actie", title: i.naam, onclick: () => voegToeAan(i) }, el("span", { class: "tekst" }, i.naam));
+  $("#leeslijst").replaceChildren(kop,
+    boeken.length ? el("div", { class: "leesgroep" }, ...boeken.map(rij)) : el("p", { class: "uitleg" }, "Geen"));
 }
 
 async function plakLeeslijst() {
@@ -345,6 +383,7 @@ function toonModus() {
   $("#voetActies").hidden = lees;
   $("#leeslijst").hidden = !lees;
   $("#voetLeeslijst").hidden = !lees;
+  boekenSorteren = false;
   if (lees) renderLeeslijst();
 }
 
@@ -435,8 +474,8 @@ function renderActies() {
 
 // Onderaan de acties: de boeken die ik nu lees, compact (zelfde lijst als tabblad 📚).
 function boekenBlok() {
-  const boeken = leesJSON(SLEUTEL.leeslijst, null)?.boeken;
-  if (!Array.isArray(boeken) || !boeken.length) return [];
+  const boeken = gesorteerdeBoeken();
+  if (!boeken.length) return [];
   return [
     el("h3", {}, "Boeken"),
     el("div", { class: "leesgroep compact" }, ...boeken.map((i) =>
@@ -689,7 +728,7 @@ window.addEventListener("storage", (e) => {
     renderSnelmenu();
   }
   if (e.key === SLEUTEL.snelmenu) renderSnelmenu();
-  if (e.key === SLEUTEL.leeslijst) {
+  if (e.key === SLEUTEL.leeslijst || e.key === SLEUTEL.boekvolgorde) {
     renderActies();
     if (paneelModus === "leeslijst") renderLeeslijst();
   }

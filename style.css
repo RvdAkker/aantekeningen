@@ -183,6 +183,17 @@ body.acties-open #paneelActies { display: flex; }
 .leesgroep { display: flex; flex-direction: column; gap: 6px; }
 .leesgroep .actie { min-width: 0; }
 .leesgroep .tekst { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Volgorde van de boeken aanpassen */
+.kopregel { display: flex; align-items: baseline; gap: 8px; }
+.kopregel h3 { flex: 1; }
+.kopregel .link { font-size: 13px; padding: 4px 2px; }
+.sorteerrij {
+  display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 0 2px 0 10px;
+  border: 1px dashed var(--accent); border-radius: 8px; background: var(--bg); font-size: 14px;
+}
+.sorteerrij .tekst { flex: 1; }
+.sorteerrij .knop { min-width: 40px; min-height: 40px; padding: 0; font-size: 18px; }
+.sorteerrij .knop:disabled { color: var(--lijn); background: none; cursor: default; }
 /* Compacte boekenlijst onderaan het actiepaneel */
 .leesgroep.compact { gap: 4px; }
 .leesgroep.compact .actie { min-height: 34px; padding: 4px 10px; font-size: 13px; }
