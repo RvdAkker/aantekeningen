@@ -217,6 +217,9 @@ function schoneNaam(s) {
   return naam;
 }
 
+// Opsommingsteken aan het begin van een regel weg; dagnotitie en boeken zetten er zelf "- " voor.
+const zonderTeken = (regel) => regel.trim().replace(/^[-*+•](\s+|$)/, "").trim();
+
 function bouwUri(actie, tekst) {
   const basis = `obsidian://adv-uri?vault=${enc(instellingen.kluis)}`;
   const nu = new Date();
@@ -232,7 +235,7 @@ function bouwUri(actie, tekst) {
     }
     case "dagnotitie": {
       if (!actie.kop) throw new Error(`"${actie.naam}" mist "kop"`);
-      const regels = tekst.split("\n").map((r) => r.trim()).filter(Boolean).map((r) => `- ${tijd(nu)}: ${r}`).join("\n");
+      const regels = tekst.split("\n").map(zonderTeken).filter(Boolean).map((r) => `- ${tijd(nu)}: ${r}`).join("\n");
       return `${basis}&daily=true&heading=${enc(actie.kop)}&mode=append&data=${enc(regels)}`;
     }
     case "notitie": {
@@ -289,7 +292,7 @@ function voegToeAan(item) {
   const n = huidige();
   const tekst = n.tekst.trim();
   if (!tekst) return toast("De notitie is leeg");
-  const regels = tekst.split("\n").map((r) => r.trim()).filter(Boolean).map((r) => "- " + r.replace(/^[-*•]\s+/, "")).join("\n");
+  const regels = tekst.split("\n").map(zonderTeken).filter(Boolean).map((r) => "- " + r).join("\n");
   const uri = `obsidian://adv-uri?vault=${enc(instellingen.kluis)}&filepath=${enc(item.pad)}&mode=append&data=${enc(regels)}`;
   verstuur(n, uri, `Toegevoegd aan ${item.naam}`);
 }
