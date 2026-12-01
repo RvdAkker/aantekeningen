@@ -11,7 +11,7 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - Na een pauze van `nieuwNaMinuten` (standaard 2) start de app met een lege notitie.
 
 ## Acties (`STANDAARD_ACTIES` in app.js, aan te passen via Instellingen)
-- `template`: `obsidian://adv-uri?vault=…&commandid=templater-obsidian:create-<pad>&text=<2x gecodeerd>` plus `bron=aantekeningenapp` (vult `brontaak` in Taak en Ooit-misschien) en `extra`-parameters (bijv. `context`, `prio` voor taken; `snel: "ja"` slaat in het Taak-template de vragen over project, tijd en motivatie over, gebruikt door alle taakknoppen behalve ✅ Taak; zonder `prio` wordt het 4, zonder `context` geen context). Het template moet in Templater › Template hotkeys staan met "create" aan.
+- `template`: `obsidian://adv-uri?vault=…&commandid=templater-obsidian:create-<pad>&text=<2x gecodeerd>` plus `bron=aantekeningenapp` (vult `brontaak` in Taak en Ooit-misschien) en `extra`-parameters (bijv. `context`, `prio` voor taken; `snel: "ja"` slaat in het Taak-template de vragen over project, tijd en motivatie over, gebruikt door alle taakknoppen behalve ✅ Taak; zonder `prio` wordt het 4, zonder `context` geen context). Ook 📍 Locatie gebruikt `snel`: "Naam, Plaats" op regel 1 (of plaats op regel 2), geen vragen naar type en organisatie. Het template moet in Templater › Template hotkeys staan met "create" aan.
 - `dagnotitie`: `daily=true&heading=<kop>&mode=append`, elke regel wordt `- HH:mm: regel`.
 - `notitie`: `filepath=<map>/<titel>.md&data=…&mode=new`. Frontmatter `aangemaakt`/`aangepast`/`status: aangemaakt`, H1 = eerste regel, dan de rest, dan wikilink(s) uit `link`. Gebruikt voor + inbox, Goed idee (`1. Persoonlijk/6.💡ideeën`) en Uitspraak, Blogidee, 6 word story, Verlanglijst (`2. Kennis/1.🗄️referenties`).
 - `alleenIcoon: true`: opeenvolgende acties komen samen in een emoji-raster (tot 6 per rij, daarboven gelijk verdeeld: 8 → 2 × 4). Inmiddels hebben alle acties alleen een emoji (vaste hoogte 46px). `nieuweRij: true` begint een eigen rij (👊💪👍 onder de taken).
@@ -31,6 +31,8 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 
 ## Templates in de kluis
 Templates in `x/0.templates/` (Persoon, Organisatie, Locatie, Boek, Film, Podcast, Droom, Grap en comedy, Telefoongesprek, Overleg, Bijeenkomst, taken/Taak, taken/Ooit-misschien) beginnen met het blok "Externe invoer via Advanced URI". Dat leest `text` (Klad/Drafts: eerste regel = titel, de rest = aantekeningen) of `naam` (Opdrachten-app). Zonder invoer stellen ze de gewone vragen. Bij Grap komt de rest onder "Setup".
+
+Doet een template-actie niets, kijk dan of het commando bestaat: `obsidian commands filter=templater-obsidian:create` (Obsidian-CLI, met tijdslimiet draaien, want hij blijft soms hangen). Een hotkey die net is toegevoegd, werkt pas na `obsidian plugin:reload id=templater-obsidian`, of op de telefoon na het herstarten van Obsidian.
 
 ## Let op
 - Verhoog `VERSIE` in `sw.js` bij elke wijziging. De nieuwe service worker haalt verse bestanden op (`cache: "reload"`) en de pagina herlaadt zich één keer bij `controllerchange`.
