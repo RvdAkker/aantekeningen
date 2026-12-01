@@ -113,11 +113,11 @@ main { grid-area: editor; display: flex; flex-direction: column; min-height: 0; 
   border-top: 1px solid var(--lijn);
   background: var(--bar);
 }
-.snelmenu .actie { flex: 1 0 40px; max-width: 56px; height: 46px; min-height: 0; padding: 0; justify-content: center; }
+.snelmenu .actie { flex: 1 0 32px; max-width: 56px; height: 46px; min-height: 0; padding: 0; justify-content: center; }
 /* Passen ze allemaal, dan staan ze in het midden; anders schuift de balk vanaf de eerste. */
 .snelmenu .actie:first-child { margin-left: auto; }
 .snelmenu .actie:last-child { margin-right: auto; }
-.snelmenu .ico { font-size: 22px; width: auto; line-height: 1; }
+.snelmenu .actie .ico { font-size: 18px; width: auto; line-height: 1; }
 @media (pointer: coarse) {
   .snelmenu { scrollbar-width: none; }
   .snelmenu::-webkit-scrollbar { display: none; }
