@@ -183,6 +183,9 @@ body.acties-open #paneelActies { display: flex; }
 .leesgroep { display: flex; flex-direction: column; gap: 6px; }
 .leesgroep .actie { min-width: 0; }
 .leesgroep .tekst { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Compacte boekenlijst onderaan het actiepaneel */
+.leesgroep.compact { gap: 4px; }
+.leesgroep.compact .actie { min-height: 34px; padding: 4px 10px; font-size: 13px; }
 .uitleg { margin: 8px 2px; font-size: 14px; color: var(--zacht); }
 /* Rij met alleen emoji (bijv. dagnotitie en prioriteiten) */
 .groep.iconen { grid-template-columns: repeat(3, 1fr); } /* aantal kolommen zet app.js */

@@ -325,6 +325,7 @@ async function plakLeeslijst() {
   lijst = { aantekeningen: "leeslijst", bijgewerkt: String(lijst.bijgewerkt || ""), boeken: lijst.boeken.filter(geldig) };
   schrijf(SLEUTEL.leeslijst, lijst);
   renderLeeslijst();
+  renderActies();
   toast(`Lijst bijgewerkt: ${lijst.boeken.length} boeken`);
 }
 
@@ -429,7 +430,19 @@ function renderActies() {
     if (!groepen.has(g)) groepen.set(g, []);
     groepen.get(g).push(actie);
   }
-  $("#acties").replaceChildren(...[...groepen].flatMap(([naam, acties]) => [el("h3", {}, naam), ...rijen(acties)]));
+  $("#acties").replaceChildren(...[...groepen].flatMap(([naam, acties]) => [el("h3", {}, naam), ...rijen(acties)]), ...boekenBlok());
+}
+
+// Onderaan de acties: de boeken die ik nu lees, compact (zelfde lijst als tabblad 📚).
+function boekenBlok() {
+  const boeken = leesJSON(SLEUTEL.leeslijst, null)?.boeken;
+  if (!Array.isArray(boeken) || !boeken.length) return [];
+  return [
+    el("h3", {}, "Boeken"),
+    el("div", { class: "leesgroep compact" }, ...boeken.map((i) =>
+      el("button", { class: "actie", title: `Toevoegen aan ${i.naam}`, onclick: () => voegToeAan(i) },
+        el("span", { class: "tekst" }, i.naam)))),
+  ];
 }
 
 // Opeenvolgende acties met "alleenIcoon" komen samen in een raster met alleen de emoji:
@@ -676,7 +689,10 @@ window.addEventListener("storage", (e) => {
     renderSnelmenu();
   }
   if (e.key === SLEUTEL.snelmenu) renderSnelmenu();
-  if (e.key === SLEUTEL.leeslijst && paneelModus === "leeslijst") renderLeeslijst();
+  if (e.key === SLEUTEL.leeslijst) {
+    renderActies();
+    if (paneelModus === "leeslijst") renderLeeslijst();
+  }
 });
 smalMedia.addEventListener("change", pasWeergaveToe);
 

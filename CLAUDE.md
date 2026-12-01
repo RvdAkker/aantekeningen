@@ -27,6 +27,7 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 ## Tabblad boeken (📚 in de balk)
 - De app kan niet in de kluis kijken. De lijst komt via het klembord: notitie `_DASHBOARD_/📚 Leeslijst voor Aantekeningen.md` (DataviewJS) kopieert JSON `{aantekeningen: "leeslijst", bijgewerkt, boeken:[{naam,pad}]}`; in de app "Plak lijst". Opslag `klad.leeslijst`.
 - Boeken = soort boek/luisterboek met `geconsumeerd` leeg. Podcasts zijn eruit gehaald (december 2026); een oude lijst met `podcasts` wordt nog geaccepteerd, maar die worden genegeerd.
+- Dezelfde boeken staan ook compact onderaan het actiepaneel (kop "Boeken", `boekenBlok()` in app.js); zonder lijst geen blok. Verversen en plakken blijft via het tabblad 📚.
 - Kiezen = `filepath=<pad>&mode=append&data=- regel…` (elke regel een opsommingsteken). Let op: bestaat het pad niet meer, dan maakt Advanced URI een nieuw bestand; lijst dus verversen na hernoemen.
 
 ## Online
