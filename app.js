@@ -12,6 +12,7 @@ const SLEUTEL = {
   instellingen: "klad.instellingen",
   weergave: "klad.weergave",
   leeslijst: "klad.leeslijst",
+  snelmenu: "klad.snelmenu", // namen van de acties in het snelmenu
 };
 const DAG = 24 * 60 * 60 * 1000;
 const BEWAARDAGEN = 30;
@@ -452,6 +453,27 @@ function rijen(acties) {
           el("span", { class: "ico" }, a.icoon || "•"), ...(icoon ? [] : [a.naam])))));
 }
 
+// ── Snelmenu ───────────────────────────────────────────────────
+// Balk onder de notitie met alleen de emoji van de acties die je zelf kiest (Instellingen).
+// De keuze verwijst naar de naam van een actie; een naam die niet (meer) bestaat, wordt overgeslagen.
+function snelkeuze() {
+  const k = leesJSON(SLEUTEL.snelmenu, []);
+  return Array.isArray(k) ? k.filter((n) => typeof n === "string") : [];
+}
+function renderSnelmenu() {
+  const gekozen = new Set(snelkeuze());
+  const acties = instellingen.acties.filter((a) => gekozen.has(a.naam));
+  $("#snelmenu").replaceChildren(...acties.map((a) =>
+    el("button", {
+      type: "button", class: "actie", title: a.naam, "aria-label": a.naam,
+      // Geen focuswissel: de notitie (en het toetsenbord) blijft actief.
+      onmousedown: (e) => e.preventDefault(),
+      onclick: () => voerUit(a),
+    }, el("span", { class: "ico" }, a.icoon || "•"))));
+  $("#snelmenu").hidden = !acties.length;
+  document.body.classList.toggle("met-snelmenu", acties.length > 0);
+}
+
 function wisselPaneel(paneel) {
   const klasse = paneel + "-open";
   const open = !document.body.classList.contains(klasse);
@@ -492,12 +514,34 @@ function toast(tekst, knop = "", bijKlik = null) {
 const dlg = $("#dlgInstellingen");
 const frm = $("#frmInstellingen");
 
-function vulInstellingen(acties = instellingen.acties) {
+function vulInstellingen(acties = instellingen.acties, gekozen = snelkeuze()) {
   frm.kluis.value = instellingen.kluis;
   frm.nieuwNaMinuten.value = instellingen.nieuwNaMinuten;
   frm.acties.value = JSON.stringify(acties, null, 2);
+  vulSnelmenuKeuze(acties, gekozen);
   $("#fout").textContent = "";
 }
+
+// Per groep een rij aan/uit-knoppen (emoji + naam) voor het snelmenu.
+function vulSnelmenuKeuze(acties, gekozen) {
+  const aan = new Set(gekozen);
+  const groepen = new Map();
+  for (const a of acties) {
+    if (!a || !a.naam) continue;
+    const g = a.groep || "Acties";
+    if (!groepen.has(g)) groepen.set(g, []);
+    groepen.get(g).push(a);
+  }
+  $("#snelmenuOpties").replaceChildren(...[...groepen].flatMap(([g, lijst]) => [
+    el("h3", {}, g),
+    el("div", { class: "chips" }, ...lijst.map((a) =>
+      el("label", { class: "chip", title: a.naam },
+        el("input", { type: "checkbox", value: a.naam, ...(aan.has(a.naam) ? { checked: "" } : {}) }),
+        el("span", { class: "ico" }, a.icoon || "•"), a.naam))),
+  ]));
+}
+const snelVinkjes = () => [...document.querySelectorAll("#snelmenuOpties input[type=checkbox]")];
+const gekozenInDialoog = () => [...new Set(snelVinkjes().filter((i) => i.checked).map((i) => i.value))];
 
 function controleerActies(acties) {
   if (!Array.isArray(acties)) throw new Error("De acties moeten een lijst zijn: [ … ]");
@@ -508,7 +552,24 @@ function controleerActies(acties) {
 }
 
 $("#btnInstellingen").addEventListener("click", () => { vulInstellingen(); dlg.showModal(); });
-$("#btnStandaard").addEventListener("click", () => vulInstellingen(STANDAARD_ACTIES));
+$("#btnSnelmenu").addEventListener("click", () => {
+  vulInstellingen();
+  dlg.showModal();
+  snelVinkjes()[0]?.focus({ preventScroll: true }); // niet het kluisveld, dan springt het toetsenbord op
+  $("#snelmenuKeuze").scrollIntoView({ block: "start" });
+});
+$("#btnStandaard").addEventListener("click", () => vulInstellingen(STANDAARD_ACTIES, gekozenInDialoog()));
+$("#btnSnelAlles").addEventListener("click", () => snelVinkjes().forEach((i) => { i.checked = true; }));
+$("#btnSnelNiets").addEventListener("click", () => snelVinkjes().forEach((i) => { i.checked = false; }));
+// Zijn de acties in het JSON-veld aangepast, dan de keuzelijst daarop bijwerken.
+frm.acties.addEventListener("change", () => {
+  try {
+    const acties = JSON.parse(frm.acties.value);
+    if (Array.isArray(acties)) vulSnelmenuKeuze(acties, gekozenInDialoog());
+  } catch {
+    /* ongeldige JSON: melding volgt bij Opslaan */
+  }
+});
 frm.addEventListener("submit", (e) => {
   if (e.submitter?.value !== "opslaan") return;
   try {
@@ -525,7 +586,9 @@ frm.addEventListener("submit", (e) => {
     const bewaren = { kluis: instellingen.kluis, nieuwNaMinuten: instellingen.nieuwNaMinuten };
     if (JSON.stringify(acties) !== JSON.stringify(STANDAARD_ACTIES)) bewaren.acties = acties;
     schrijf(SLEUTEL.instellingen, bewaren);
+    schrijf(SLEUTEL.snelmenu, gekozenInDialoog());
     renderActies();
+    renderSnelmenu();
     toast("Instellingen bewaard");
   } catch (fout) {
     e.preventDefault();
@@ -601,18 +664,26 @@ window.addEventListener("storage", (e) => {
   if (e.key === SLEUTEL.instellingen) {
     instellingen = { ...STANDAARD_INSTELLINGEN, ...leesJSON(SLEUTEL.instellingen, {}) };
     renderActies();
+    renderSnelmenu();
   }
+  if (e.key === SLEUTEL.snelmenu) renderSnelmenu();
   if (e.key === SLEUTEL.leeslijst && paneelModus === "leeslijst") renderLeeslijst();
 });
 smalMedia.addEventListener("change", pasWeergaveToe);
 
-// Op iOS krimpt het scherm niet mee met het toetsenbord; zo blijft de cursor in beeld.
+// Op iOS krimpt het scherm niet mee met het toetsenbord; zo blijft de cursor in beeld
+// en staat het snelmenu net boven het toetsenbord.
 if (window.visualViewport) {
+  const root = document.documentElement;
   const pas = () => {
-    document.documentElement.style.setProperty("--hoogte", visualViewport.height + "px");
-    window.scrollTo(0, 0);
+    root.style.setProperty("--hoogte", visualViewport.height + "px");
+    // Toetsenbord open: de marge voor de thuisbalk (safe-area onderin) is dan niet nodig.
+    const vol = Math.max(window.innerHeight, root.clientHeight);
+    root.classList.toggle("toetsenbord", vol - visualViewport.height > 120);
+    if (visualViewport.scale < 1.05) window.scrollTo(0, 0); // niet bij inzoomen
   };
   visualViewport.addEventListener("resize", pas);
+  visualViewport.addEventListener("scroll", pas); // iOS schuift de pagina soms op bij het openen van het toetsenbord
   pas();
 }
 
@@ -622,6 +693,7 @@ nieuwNaPauze(null);
 toonHuidige();
 bewaar();
 renderActies();
+renderSnelmenu();
 pasWeergaveToe();
 if (!smal()) editor.focus();
 navigator.storage?.persist?.().catch(() => {});

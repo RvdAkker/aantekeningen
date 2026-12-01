@@ -40,6 +40,7 @@
 
 <main>
   <textarea id="editor" placeholder="Begin met typen…" spellcheck="true" autocapitalize="sentences" aria-label="Notitie"></textarea>
+  <nav id="snelmenu" class="snelmenu" aria-label="Snelmenu" hidden></nav>
 </main>
 
 <aside id="paneelLijst" class="paneel" aria-label="Notities">
@@ -62,7 +63,10 @@
   </div>
   <div id="acties" class="acties"></div>
   <div id="leeslijst" class="acties" hidden></div>
-  <div id="voetActies" class="voet"><button id="btnInstellingen" class="link">Instellingen</button></div>
+  <div id="voetActies" class="voet">
+    <button id="btnInstellingen" class="link">Instellingen</button>
+    <button id="btnSnelmenu" class="link">Snelmenu kiezen</button>
+  </div>
   <div id="voetLeeslijst" class="voet" hidden>
     <span id="leeslijstDatum"></span><span class="ruimte"></span>
     <button id="btnVerversLeeslijst" class="link">Ververs in Obsidian</button>
@@ -81,6 +85,15 @@
     <label>Nieuwe notitie als de app zo veel minuten weg was (0 = nooit)
       <input name="nieuwNaMinuten" type="number" min="0" step="1">
     </label>
+    <fieldset id="snelmenuKeuze" class="keuze">
+      <legend>Snelmenu onder de notitie</legend>
+      <p class="hint">Tik de acties aan die je onder de notitie wilt hebben, ook terwijl je typt. Passen ze niet allemaal, dan schuift de balk opzij. Niets aangetikt = geen snelmenu.</p>
+      <div id="snelmenuOpties"></div>
+      <div class="knoppen">
+        <button type="button" id="btnSnelAlles" class="link">Alles aan</button>
+        <button type="button" id="btnSnelNiets" class="link">Alles uit</button>
+      </div>
+    </fieldset>
     <label>Acties (JSON)
       <textarea name="acties" rows="14" spellcheck="false" autocapitalize="off"></textarea>
     </label>

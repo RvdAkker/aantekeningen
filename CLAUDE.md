@@ -18,6 +18,11 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - Instellingen bewaren de acties alleen als ze afwijken van `STANDAARD_ACTIES`; anders komen nieuwe standaardacties na een update vanzelf mee.
 - Kleuren volgen het takendashboard (accent #F26419, zie `:root` in style.css).
 
+## Snelmenu (balk onder de notitie)
+- Emoji-balk onder het invoerveld met zelfgekozen acties; schuift horizontaal. Kiezen via Instellingen › "Snelmenu onder de notitie" (ook via "Snelmenu kiezen" onder het actiepaneel).
+- Opslag `klad.snelmenu` = lijst met actienamen (`naam`); volgorde = die van de acties. Onbekende namen worden overgeslagen; lege lijst = geen balk (`body.met-snelmenu` uit).
+- De balk staat in `main` onder de textarea. Body krimpt mee met `visualViewport` (`--hoogte`), dus de balk staat boven het toetsenbord; `html.toetsenbord` zet `--onder` (safe-area onderin) op 0. Knoppen doen `preventDefault` op mousedown, zodat de focus in de notitie blijft.
+
 ## Tabblad boeken (📚 in de balk)
 - De app kan niet in de kluis kijken. De lijst komt via het klembord: notitie `_DASHBOARD_/📚 Leeslijst voor Aantekeningen.md` (DataviewJS) kopieert JSON `{aantekeningen: "leeslijst", bijgewerkt, boeken:[{naam,pad}]}`; in de app "Plak lijst". Opslag `klad.leeslijst`.
 - Boeken = soort boek/luisterboek met `geconsumeerd` leeg. Podcasts zijn eruit gehaald (december 2026); een oude lijst met `podcasts` wordt nog geaccepteerd, maar die worden genegeerd.
