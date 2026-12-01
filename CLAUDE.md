@@ -30,7 +30,7 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - Het oude adres `/klad/` werkt niet meer. Notities blijven bewaard, omdat localStorage per domein (rvdakker.github.io) geldt.
 
 ## Templates in de kluis
-Templates in `x/0.templates/` (Persoon, Organisatie, Locatie, Boek, Film, Podcast, Droom, Grap en comedy, Overleg, Bijeenkomst, taken/Taak, taken/Ooit-misschien) beginnen met het blok "Externe invoer via Advanced URI". Dat leest `text` (Klad/Drafts: eerste regel = titel, de rest = aantekeningen) of `naam` (Opdrachten-app). Zonder invoer stellen ze de gewone vragen. Bij Grap komt de rest onder "Setup".
+Templates in `x/0.templates/` (Persoon, Organisatie, Locatie, Boek, Film, Podcast, Droom, Grap en comedy, Telefoongesprek, Overleg, Bijeenkomst, taken/Taak, taken/Ooit-misschien) beginnen met het blok "Externe invoer via Advanced URI". Dat leest `text` (Klad/Drafts: eerste regel = titel, de rest = aantekeningen) of `naam` (Opdrachten-app). Zonder invoer stellen ze de gewone vragen. Bij Grap komt de rest onder "Setup".
 
 ## Let op
 - Verhoog `VERSIE` in `sw.js` bij elke wijziging. De nieuwe service worker haalt verse bestanden op (`cache: "reload"`) en de pagina herlaadt zich één keer bij `controllerchange`.
