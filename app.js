@@ -642,6 +642,15 @@ document.querySelectorAll(".segment button").forEach((b) =>
 $("#zoek").addEventListener("input", (e) => { zoekterm = e.target.value.trim(); renderLijst(); });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && smal()) sluitPanelen();
+  // ⌘[ = linkerpaneel (inbox en prullenmand), ⌘] = actiepaneel; nog een keer = weg.
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || dlg.open) return;
+  const links = e.key === "[" || e.code === "BracketLeft";
+  const rechts = e.key === "]" || e.code === "BracketRight";
+  if (!links && !rechts) return;
+  e.preventDefault(); // anders gaat de browser terug of vooruit
+  if (e.repeat) return;
+  if (links) wisselPaneel("lijst");
+  else wisselRechts("acties");
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
