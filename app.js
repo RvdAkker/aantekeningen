@@ -364,10 +364,14 @@ async function plakLeeslijst() {
   }
   const geldig = (i) => i && typeof i.naam === "string" && typeof i.pad === "string" && i.pad.endsWith(".md");
   lijst = { aantekeningen: "leeslijst", bijgewerkt: String(lijst.bijgewerkt || ""), boeken: lijst.boeken.filter(geldig) };
+  const bekend = new Set(gesorteerdeBoeken().map((b) => b.pad));
+  const nieuw = bekend.size ? lijst.boeken.filter((b) => !bekend.has(b.pad)).length : 0;
   schrijf(SLEUTEL.leeslijst, lijst);
+  // Volgorde vastleggen: nieuwe boeken staan nu onderaan en blijven daar, ook na een volgende keer plakken.
+  schrijf(SLEUTEL.boekvolgorde, gesorteerdeBoeken().map((b) => b.pad));
   renderLeeslijst();
   renderActies();
-  toast(`Lijst bijgewerkt: ${lijst.boeken.length} boeken`);
+  toast(`Lijst bijgewerkt: ${lijst.boeken.length} boeken${nieuw ? `, ${nieuw} nieuw onderaan` : ""}`);
 }
 
 // Het rechterpaneel toont de acties of de leeslijst.
