@@ -10,6 +10,13 @@
   --accent-tekst: #ffffff;
   --kies: #fde6da;
   --gevaar: #c23f3f;
+  /* Markdown-kleuren uit Obsidian (ITS-thema, Style Settings, en de snippet css_obsidian voor arceren) */
+  --md-h1: #FF6400;
+  --md-h2: #FFA100;
+  --md-h3: #547FBE;
+  --md-vet: #000000;
+  --md-mark: #F26419;
+  --md-link: #85DBDD;
   /* Ruimte voor de thuisbalk onderin; 0 zolang het toetsenbord open is (app.js zet .toetsenbord) */
   --onder: env(safe-area-inset-bottom);
   color-scheme: light;
@@ -27,6 +34,9 @@
   --accent-tekst: #ffffff;
   --kies: rgba(242, 100, 25, 0.18);
   --gevaar: #ff5c5c;
+  --md-h1: #F26419;
+  --md-vet: #BCCAD8;
+  --md-link: #55DDE0;
   color-scheme: dark;
 }
 
@@ -101,21 +111,52 @@ body {
 
 /* ── Editor ───────────────────────────────────────── */
 main { grid-area: editor; display: flex; flex-direction: column; min-height: 0; }
-#editor {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
+/* Het invoerveld is een gewone textarea met doorzichtige tekst; #opmaak eronder toont dezelfde tekst
+   met Markdown-kleuren. Beide moeten precies gelijk lopen: zelfde letter, maat, regelafstand, binnenruimte
+   en afbreking. Daarom alleen kleur en achtergrond, geen andere lettergrootte of -dikte. */
+.schrijfvlak { position: relative; flex: 1; min-height: 0; width: 100%; }
+#editor, .opmaak {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  margin: 0;
   border: 0;
-  outline: 0;
-  resize: none;
-  background: transparent;
-  color: inherit;
   font: inherit;
   font-size: 18px;
   line-height: 1.55;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  letter-spacing: normal;
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
   padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
+#editor {
+  z-index: 1;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--tekst);
+}
+#editor::placeholder { color: var(--zacht); }
+#editor::selection { color: transparent; background: rgba(242, 100, 25, .28); }
 .met-snelmenu #editor { padding-bottom: 24px; }
+.opmaak { overflow: hidden; pointer-events: none; color: var(--tekst); }
+.opmaak > div { padding-bottom: 100vh; } /* altijd minstens zo ver te scrollen als het invoerveld */
+.ios .opmaak > div { margin: 0 3px; } /* iOS geeft een textarea 3px extra ruimte links en rechts */
+.md-teken { opacity: .45; }
+.md-h1, .md-h2, .md-h3, .md-vet { -webkit-text-stroke: .025em currentColor; } /* iets dikker zonder breder te worden */
+.md-h1 { color: var(--md-h1); }
+.md-h2 { color: var(--md-h2); }
+.md-h3 { color: var(--md-h3); }
+.md-vet { color: var(--md-vet); }
+.md-link { color: var(--md-link); }
+.md-mark {
+  background: var(--md-mark); color: #fff; border-radius: .2em;
+  box-shadow: 0 0 0 .12em var(--md-mark); -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
 
 /* ── Snelmenu: emoji-balk onder de notitie, schuift opzij ── */
 /* body krimpt mee met het toetsenbord (--hoogte), dus de balk staat er altijd net boven. */
@@ -232,7 +273,8 @@ body.acties-open #paneelActies { display: flex; }
   .paneel { width: 300px; border-right: 1px solid var(--lijn); }
   #paneelActies { width: 290px; border-right: 0; border-left: 1px solid var(--lijn); }
   .sluit, .scherm { display: none !important; }
-  #editor { padding: 28px 40px; max-width: 860px; margin: 0 auto; }
+  .schrijfvlak { max-width: 860px; margin: 0 auto; }
+  #editor, .opmaak { padding: 28px 40px; }
 }
 /* ── Smal scherm: panelen schuiven over de editor ─── */
 @media (max-width: 899px) {

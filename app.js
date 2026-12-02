@@ -131,9 +131,54 @@ function toonHuidige() {
     editor.value = n.tekst;
     editor.scrollTop = 0;
   }
+  toonOpmaak();
   telTekst();
   ververs();
 }
+
+// ── Opmaak: Markdown-kleuren zoals in Obsidian ─────────────────
+// Het invoerveld blijft een gewone textarea (ongedaan maken, autocorrectie en lijsten blijven werken).
+// De tekst daarin is doorzichtig; #opmaak eronder toont dezelfde tekst met kleuren voor # / ## / ###,
+// **vet**, ==arceren== en links ([[wiki]], [tekst](url), https://…). Tekens als ** blijven zichtbaar, gedimd.
+const opmaak = $("#opmaak");
+document.documentElement.classList.toggle("ios",
+  /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+const ontsnap = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const teken = (t) => `<span class="md-teken">${ontsnap(t)}</span>`;
+const INLINE = /\[\[([^\]\n]+)\]\]|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()\]]+)|(\*\*|__)(?=\S)(.*?\S)\5|==(?=\S)(.*?\S)==/g;
+function inline(t) {
+  let uit = "";
+  let vanaf = 0;
+  for (const m of t.matchAll(INLINE)) {
+    const [heel, wiki, tekst, url, kaal, vet, vetIn, mark] = m;
+    uit += ontsnap(t.slice(vanaf, m.index));
+    if (wiki !== undefined) uit += teken("[[") + `<span class="md-link">${ontsnap(wiki)}</span>` + teken("]]");
+    else if (tekst !== undefined) uit += teken("[") + `<span class="md-link">${inline(tekst)}</span>` + teken(`](${url})`);
+    else if (kaal !== undefined) uit += `<span class="md-link">${ontsnap(kaal)}</span>`;
+    else if (vet !== undefined) uit += teken(vet) + `<span class="md-vet">${inline(vetIn)}</span>` + teken(vet);
+    else uit += teken("==") + `<span class="md-mark">${inline(mark)}</span>` + teken("==");
+    vanaf = m.index + heel.length;
+  }
+  return uit + ontsnap(t.slice(vanaf));
+}
+function opmaakHtml(tekst) {
+  const html = tekst.split("\n").map((regel) => {
+    const kop = /^(#{1,3})([ \t].*)$/.exec(regel); // "# Titel"; "#tag" en "####" niet
+    return kop ? `<span class="md-h${kop[1].length}">${teken(kop[1])}${inline(kop[2])}</span>` : inline(regel);
+  }).join("\n");
+  return tekst.endsWith("\n") ? html + " " : html; // anders telt de lege laatste regel niet mee
+}
+function toonOpmaak() {
+  opmaak.firstElementChild.innerHTML = opmaakHtml(editor.value);
+  volgEditor();
+}
+// Even breed als het tekstdeel van de textarea (zonder een eventuele schuifbalk) en even ver gescrold.
+function volgEditor() {
+  opmaak.style.width = `${editor.clientWidth}px`;
+  opmaak.scrollTop = editor.scrollTop;
+}
+editor.addEventListener("scroll", () => { opmaak.scrollTop = editor.scrollTop; });
+new ResizeObserver(volgEditor).observe(editor);
 
 // Teller in de balk: "9c" met "1w" eronder (white-space: pre). Tekens = alles (ook spaties en regeleinden);
 // woorden = stukken zonder spaties met minstens één letter of cijfer (een los "-" telt niet).
@@ -745,6 +790,7 @@ editor.addEventListener("input", (e) => {
   const n = huidige();
   n.tekst = editor.value;
   n.aangepast = Date.now();
+  toonOpmaak();
   telTekst();
   bewaarStraks();
 });
