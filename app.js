@@ -553,7 +553,7 @@ function renderSnelmenu() {
   document.body.classList.toggle("met-snelmenu", acties.length > 0);
 }
 function wisselSnelmenu() {
-  if (snelModus === "acties" && !gesorteerdeBoeken().length) return toast("Nog geen boeken: zie ▶️ › Boeken");
+  if (snelModus === "acties" && !gesorteerdeBoeken().length) return toast("Nog geen boeken: zie Acties › Boeken");
   snelModus = snelModus === "acties" ? "boeken" : "acties";
   renderSnelmenu();
   $("#snelmenu").scrollLeft = 0;

@@ -11,7 +11,7 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - Na een pauze van `nieuwNaMinuten` (standaard 2) start de app met een lege notitie.
 - Cursor staat bij openen (aan het eind) en bij terugkomen (`visibilitychange`, window `focus`) in de notitie: `cursorInNotitie()`. Niet als een ander veld actief is, Instellingen open is of op smal scherm een paneel open is. Op iPhone/iPad verschijnt het toetsenbord zonder tik niet (iOS staat dat niet toe).
 - Opsommingen: na Enter op een regel met `- `, `* `, `+ `, `• `, `1. ` of `1) ` (ook met `[ ] `) komt hetzelfde teken of het volgende nummer; Enter op een leeg item haalt het teken weg (`vervolgLijst()`). Gebeurt in de input-gebeurtenis ná de gewone Enter (niet in keydown), zodat iOS-autocorrectie blijft werken; via `execCommand` zodat ⌘Z werkt.
-- Bovenste balk: ☰ (inbox), teller `9c 1w` (klein, lichtgrijs; `telTekst()`: tekens = alles incl. spaties en regeleinden, woorden = stukken zonder spatie met minstens één letter of cijfer), plakknop (44px, oranje rand), prullenmand, +, ▶️ (= Acties, oranje, 38px). Geen boekenknop meer in de balk.
+- Bovenste balk: ☰ (inbox), teller `9c 1w` (klein, lichtgrijs; `telTekst()`: tekens = alles incl. spaties en regeleinden, woorden = stukken zonder spatie met minstens één letter of cijfer), plakknop (44px, oranje rand), prullenmand, +, Acties (oranje knop van 38px met een zwart rondje en oranje pijltje, svg). Geen boekenknop meer in de balk.
 - Sneltoetsen: ⌘[ wisselt het linkerpaneel (inbox en prullenmand), ⌘] het actiepaneel (vanuit 📚 eerst naar de acties). Ook met Ctrl; niet terwijl Instellingen open is. `preventDefault`, anders gaat de browser terug of vooruit.
 
 ## Acties (`STANDAARD_ACTIES` in app.js, aan te passen via Instellingen)

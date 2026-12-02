@@ -80,8 +80,11 @@ body {
 /* Plakken: zonder vulling, met oranje rand */
 #btnPlak { width: 44px; height: 38px; min-height: 38px; margin-right: 4px; padding: 0; border: 1.5px solid var(--accent); }
 #btnPlak svg { width: 26px; height: 26px; }
-/* Acties: alleen ▶️, half zo breed als met tekst */
-#btnActies { min-width: 38px; width: 38px; padding: 0; font-size: 17px; line-height: 1; }
+/* Acties: zwart rondje met oranje pijltje op de oranje knop, half zo breed als met tekst */
+#btnActies { min-width: 38px; width: 38px; padding: 0; }
+#btnActies svg { width: 26px; height: 26px; stroke: none; }
+#btnActies circle { fill: #111; }
+#btnActies path { fill: var(--accent); }
 /* Tekens en woorden van de notitie, klein en lichtgrijs */
 .telling { flex: none; margin: 0 6px; font-size: 12px; color: var(--zacht); opacity: .75; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .teller { font-size: 14px; font-variant-numeric: tabular-nums; }
