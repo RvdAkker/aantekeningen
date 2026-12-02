@@ -135,12 +135,12 @@ function toonHuidige() {
   ververs();
 }
 
-// Teller in de balk: "9c 1w". Tekens = alles (ook spaties en regeleinden);
+// Teller in de balk: "9c" met "1w" eronder (white-space: pre). Tekens = alles (ook spaties en regeleinden);
 // woorden = stukken zonder spaties met minstens één letter of cijfer (een los "-" telt niet).
 function telTekst() {
   const tekst = editor.value;
   const woorden = (tekst.match(/\S+/g) || []).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
-  $("#telling").textContent = `${[...tekst].length}c ${woorden}w`;
+  $("#telling").textContent = `${[...tekst].length}c\n${woorden}w`;
 }
 
 function wissel(naar) {

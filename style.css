@@ -94,7 +94,8 @@ body {
 }
 .thema:hover { border-color: var(--accent); }
 /* Tekens en woorden van de notitie, klein en lichtgrijs */
-.telling { flex: none; margin: 0 6px; font-size: 12px; color: var(--zacht); opacity: .75; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Tekens boven, woorden eronder, rechts tegen de plakknop */
+.telling { flex: none; margin: 0 2px 0 6px; font-size: 12px; line-height: 1.2; text-align: right; color: var(--zacht); opacity: .75; font-variant-numeric: tabular-nums; white-space: pre; }
 .teller { font-size: 14px; font-variant-numeric: tabular-nums; }
 .link { appearance: none; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; cursor: pointer; padding: 8px 0; }
 
