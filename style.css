@@ -121,6 +121,10 @@ main { grid-area: editor; display: flex; flex-direction: column; min-height: 0; 
 .snelmenu .actie:first-child { margin-left: auto; }
 .snelmenu .actie:last-child { margin-right: auto; }
 .snelmenu .actie .ico { font-size: 18px; width: auto; line-height: 1; }
+/* Boekenrij (verticaal vegen over de balk) */
+.snelkop { flex: none; align-self: center; padding: 0 2px; font-size: 18px; line-height: 1; }
+.snelmenu .actie.boek { flex: none; max-width: 180px; padding: 0 12px; justify-content: flex-start; font-size: 14px; }
+.snelmenu .actie.boek .tekst { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (pointer: coarse) {
   .snelmenu { scrollbar-width: none; }
   .snelmenu::-webkit-scrollbar { display: none; }

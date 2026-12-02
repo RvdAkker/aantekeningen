@@ -24,6 +24,7 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 ## Snelmenu (balk onder de notitie)
 - Emoji-balk onder het invoerveld met zelfgekozen acties; schuift horizontaal. Kiezen via Instellingen › "Snelmenu onder de notitie" (ook via "Snelmenu kiezen" onder het actiepaneel).
 - Opslag `klad.snelmenu` = lijst met actienamen (`naam`); volgorde = die van de acties. Onbekende namen worden overgeslagen; lege lijst = geen balk (`body.met-snelmenu` uit).
+- Verticaal vegen over de balk (touch, drempel 30px en duidelijk verticaal) of scrollen met trackpad/muiswiel (één wissel per beweging) wisselt naar de boekenrij (📚, `gesorteerdeBoeken()`, eigen volgorde) en terug (`snelModus`, niet bewaard). Zonder boeken: melding. `renderActies()` rendert het snelmenu mee.
 - De balk staat in `main` onder de textarea. Body krimpt mee met `visualViewport` (`--hoogte`), dus de balk staat boven het toetsenbord; `html.toetsenbord` zet `--onder` (safe-area onderin) op 0. Knoppen doen `preventDefault` op mousedown, zodat de focus in de notitie blijft.
 
 ## Tabblad boeken (📚 in de balk)

@@ -477,6 +477,7 @@ function renderActies() {
     groepen.get(g).push(actie);
   }
   $("#acties").replaceChildren(...[...groepen].flatMap(([naam, acties]) => [el("h3", {}, naam), ...rijen(acties)]), ...boekenBlok());
+  renderSnelmenu(); // de boekenrij van het snelmenu volgt dezelfde lijst
 }
 
 // Onderaan de acties: de boeken die ik nu lees, compact (zelfde lijst als tabblad 📚).
@@ -519,18 +520,60 @@ function snelkeuze() {
   const k = leesJSON(SLEUTEL.snelmenu, []);
   return Array.isArray(k) ? k.filter((n) => typeof n === "string") : [];
 }
+// Verticaal vegen (of scrollen) over de balk wisselt tussen de acties en de boeken (📚).
+let snelModus = "acties";
 function renderSnelmenu() {
   const gekozen = new Set(snelkeuze());
   const acties = instellingen.acties.filter((a) => gekozen.has(a.naam));
-  $("#snelmenu").replaceChildren(...acties.map((a) =>
-    el("button", {
-      type: "button", class: "actie", title: a.naam, "aria-label": a.naam,
-      // Geen focuswissel: de notitie (en het toetsenbord) blijft actief.
-      onmousedown: (e) => e.preventDefault(),
-      onclick: () => voerUit(a),
-    }, el("span", { class: "ico" }, a.icoon || "•"))));
-  $("#snelmenu").hidden = !acties.length;
+  const boeken = gesorteerdeBoeken();
+  if (!boeken.length) snelModus = "acties";
+  // Geen focuswissel: de notitie (en het toetsenbord) blijft actief.
+  const knop = (eigenschappen, ...inhoud) =>
+    el("button", { type: "button", onmousedown: (e) => e.preventDefault(), ...eigenschappen }, ...inhoud);
+  const balk = $("#snelmenu");
+  balk.replaceChildren(...(snelModus === "boeken"
+    ? [el("span", { class: "snelkop", "aria-hidden": "true" }, "📚"),
+       ...boeken.map((b) => knop({ class: "actie boek", title: `Toevoegen aan ${b.naam}`, onclick: () => voegToeAan(b) },
+         el("span", { class: "tekst" }, b.naam)))]
+    : acties.map((a) => knop({ class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
+         el("span", { class: "ico" }, a.icoon || "•")))));
+  balk.hidden = !acties.length;
   document.body.classList.toggle("met-snelmenu", acties.length > 0);
+}
+function wisselSnelmenu() {
+  if (snelModus === "acties" && !gesorteerdeBoeken().length) return toast("Nog geen boeken: plak eerst de lijst in 📚");
+  snelModus = snelModus === "acties" ? "boeken" : "acties";
+  renderSnelmenu();
+  $("#snelmenu").scrollLeft = 0;
+}
+{
+  const balk = $("#snelmenu");
+  // Aanraken: een duidelijk verticale veeg (omlaag of omhoog); horizontaal blijft gewoon schuiven.
+  let start = null;
+  balk.addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    start = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+  }, { passive: true });
+  balk.addEventListener("touchend", (e) => {
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    start = null;
+    if (Math.abs(dy) > 30 && Math.abs(dy) > 1.5 * Math.abs(dx)) wisselSnelmenu();
+  }, { passive: true });
+  balk.addEventListener("touchcancel", () => { start = null; });
+  // Trackpad of muiswiel: één wissel per scrollbeweging (naijlen telt niet als nieuwe beweging).
+  let laatst = 0, som = 0, gewisseld = false;
+  balk.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    const nu = Date.now();
+    if (nu - laatst > 250) { som = 0; gewisseld = false; }
+    laatst = nu;
+    som += e.deltaY;
+    if (!gewisseld && Math.abs(som) > 40) { gewisseld = true; wisselSnelmenu(); }
+  }, { passive: false });
 }
 
 function wisselPaneel(paneel) {
@@ -647,7 +690,6 @@ frm.addEventListener("submit", (e) => {
     schrijf(SLEUTEL.instellingen, bewaren);
     schrijf(SLEUTEL.snelmenu, gekozenInDialoog());
     renderActies();
-    renderSnelmenu();
     toast("Instellingen bewaard");
   } catch (fout) {
     e.preventDefault();
@@ -765,7 +807,6 @@ window.addEventListener("storage", (e) => {
   if (e.key === SLEUTEL.instellingen) {
     instellingen = { ...STANDAARD_INSTELLINGEN, ...leesJSON(SLEUTEL.instellingen, {}) };
     renderActies();
-    renderSnelmenu();
   }
   if (e.key === SLEUTEL.snelmenu) renderSnelmenu();
   if (e.key === SLEUTEL.leeslijst || e.key === SLEUTEL.boekvolgorde) {
@@ -813,7 +854,6 @@ nieuwNaPauze(null);
 toonHuidige();
 bewaar();
 renderActies();
-renderSnelmenu();
 pasWeergaveToe();
 cursorInNotitie({ naarEinde: true });
 navigator.storage?.persist?.().catch(() => {});
