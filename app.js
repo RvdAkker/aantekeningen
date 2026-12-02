@@ -130,7 +130,16 @@ function toonHuidige() {
     editor.value = n.tekst;
     editor.scrollTop = 0;
   }
+  telTekst();
   ververs();
+}
+
+// Teller in de balk: "9c 1w". Tekens = alles (ook spaties en regeleinden);
+// woorden = stukken zonder spaties met minstens één letter of cijfer (een los "-" telt niet).
+function telTekst() {
+  const tekst = editor.value;
+  const woorden = (tekst.match(/\S+/g) || []).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  $("#telling").textContent = `${[...tekst].length}c ${woorden}w`;
 }
 
 function wissel(naar) {
@@ -481,14 +490,17 @@ function renderActies() {
 }
 
 // Onderaan de acties: de boeken die ik nu lees, compact (zelfde lijst als tabblad 📚).
+// De link naast de kop opent het tabblad 📚 (plakken, verversen, volgorde); die staat er ook zonder boeken.
 function boekenBlok() {
   const boeken = gesorteerdeBoeken();
-  if (!boeken.length) return [];
   return [
-    el("h3", {}, "Boeken"),
-    el("div", { class: "leesgroep compact" }, ...boeken.map((i) =>
-      el("button", { class: "actie", title: `Toevoegen aan ${i.naam}`, onclick: () => voegToeAan(i) },
-        el("span", { class: "tekst" }, i.naam)))),
+    el("div", { class: "kopregel" }, el("h3", {}, "Boeken"),
+      el("button", { class: "link", onclick: () => wisselRechts("leeslijst") }, "📚 Lijst beheren")),
+    ...(boeken.length
+      ? [el("div", { class: "leesgroep compact" }, ...boeken.map((i) =>
+          el("button", { class: "actie", title: `Toevoegen aan ${i.naam}`, onclick: () => voegToeAan(i) },
+            el("span", { class: "tekst" }, i.naam))))]
+      : []),
   ];
 }
 
@@ -541,7 +553,7 @@ function renderSnelmenu() {
   document.body.classList.toggle("met-snelmenu", acties.length > 0);
 }
 function wisselSnelmenu() {
-  if (snelModus === "acties" && !gesorteerdeBoeken().length) return toast("Nog geen boeken: plak eerst de lijst in 📚");
+  if (snelModus === "acties" && !gesorteerdeBoeken().length) return toast("Nog geen boeken: zie ▶️ › Boeken");
   snelModus = snelModus === "acties" ? "boeken" : "acties";
   renderSnelmenu();
   $("#snelmenu").scrollLeft = 0;
@@ -732,11 +744,11 @@ editor.addEventListener("input", (e) => {
   const n = huidige();
   n.tekst = editor.value;
   n.aangepast = Date.now();
+  telTekst();
   bewaarStraks();
 });
 $("#btnLijst").addEventListener("click", () => wisselPaneel("lijst"));
 $("#btnActies").addEventListener("click", () => wisselRechts("acties"));
-$("#btnLeeslijst").addEventListener("click", () => wisselRechts("leeslijst"));
 $("#btnVerversLeeslijst").addEventListener("click", () =>
   openUri(`obsidian://adv-uri?vault=${enc(instellingen.kluis)}&filepath=${enc(LEESLIJST_NOTITIE)}`));
 $("#btnPlakLeeslijst").addEventListener("click", plakLeeslijst);

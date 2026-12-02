@@ -11,6 +11,7 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - Na een pauze van `nieuwNaMinuten` (standaard 2) start de app met een lege notitie.
 - Cursor staat bij openen (aan het eind) en bij terugkomen (`visibilitychange`, window `focus`) in de notitie: `cursorInNotitie()`. Niet als een ander veld actief is, Instellingen open is of op smal scherm een paneel open is. Op iPhone/iPad verschijnt het toetsenbord zonder tik niet (iOS staat dat niet toe).
 - Opsommingen: na Enter op een regel met `- `, `* `, `+ `, `• `, `1. ` of `1) ` (ook met `[ ] `) komt hetzelfde teken of het volgende nummer; Enter op een leeg item haalt het teken weg (`vervolgLijst()`). Gebeurt in de input-gebeurtenis ná de gewone Enter (niet in keydown), zodat iOS-autocorrectie blijft werken; via `execCommand` zodat ⌘Z werkt.
+- Bovenste balk: ☰ (inbox), teller `9c 1w` (klein, lichtgrijs; `telTekst()`: tekens = alles incl. spaties en regeleinden, woorden = stukken zonder spatie met minstens één letter of cijfer), plakknop (44px, oranje rand), prullenmand, +, ▶️ (= Acties, oranje, 38px). Geen boekenknop meer in de balk.
 - Sneltoetsen: ⌘[ wisselt het linkerpaneel (inbox en prullenmand), ⌘] het actiepaneel (vanuit 📚 eerst naar de acties). Ook met Ctrl; niet terwijl Instellingen open is. `preventDefault`, anders gaat de browser terug of vooruit.
 
 ## Acties (`STANDAARD_ACTIES` in app.js, aan te passen via Instellingen)
@@ -27,11 +28,11 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - Verticaal vegen over de balk (touch, drempel 30px en duidelijk verticaal) of scrollen met trackpad/muiswiel (één wissel per beweging) wisselt naar de boekenrij (📚, `gesorteerdeBoeken()`, eigen volgorde) en terug (`snelModus`, niet bewaard). Zonder boeken: melding. `renderActies()` rendert het snelmenu mee.
 - De balk staat in `main` onder de textarea. Body krimpt mee met `visualViewport` (`--hoogte`), dus de balk staat boven het toetsenbord; `html.toetsenbord` zet `--onder` (safe-area onderin) op 0. Knoppen doen `preventDefault` op mousedown, zodat de focus in de notitie blijft.
 
-## Tabblad boeken (📚 in de balk)
+## Tabblad boeken (📚, via "📚 Lijst beheren" naast de kop Boeken in het actiepaneel)
 - De app kan niet in de kluis kijken. De lijst komt via het klembord: notitie `_DASHBOARD_/📚 Leeslijst voor Aantekeningen.md` (DataviewJS) kopieert JSON `{aantekeningen: "leeslijst", bijgewerkt, boeken:[{naam,pad}]}`; in de app "Plak lijst". Opslag `klad.leeslijst`.
 - Boeken = soort boek/luisterboek met `geconsumeerd` leeg. Podcasts zijn eruit gehaald (december 2026); een oude lijst met `podcasts` wordt nog geaccepteerd, maar die worden genegeerd.
 - Eigen volgorde: in 📚 via "Volgorde" (pijltjes ↑↓, "Klaar"). Opslag `klad.boekvolgorde` = lijst met paden, los van de lijst zelf, dus blijft na opnieuw plakken; nieuwe (of hernoemde) boeken komen achteraan. "Plak lijst" legt de volgorde daarna vast, zodat nieuwe boeken in volgorde van toevoegen onderaan blijven. Geldt ook voor het blok in het actiepaneel (`gesorteerdeBoeken()`).
-- Dezelfde boeken staan ook compact onderaan het actiepaneel (kop "Boeken", `boekenBlok()` in app.js); zonder lijst geen blok. Verversen en plakken blijft via het tabblad 📚.
+- Dezelfde boeken staan ook compact onderaan het actiepaneel (kop "Boeken", `boekenBlok()` in app.js). De kop met de link naar het tabblad staat er altijd, ook zonder lijst (anders kom je niet bij "Plak lijst"). Verversen, plakken en volgorde gaan via het tabblad 📚.
 - Kiezen = `filepath=<pad>&mode=append&data=- regel…` (elke regel een opsommingsteken). Let op: bestaat het pad niet meer, dan maakt Advanced URI een nieuw bestand; lijst dus verversen na hernoemen.
 
 ## Online
