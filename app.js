@@ -491,17 +491,17 @@ function renderActies() {
 }
 
 // Onderaan de acties: de boeken die ik nu lees, compact (zelfde lijst als tabblad 📚).
-// De link naast de kop opent het tabblad 📚 (plakken, verversen, volgorde); die staat er ook zonder boeken.
+// De link onder de boeken opent het tabblad 📚 (plakken, verversen, volgorde); die staat er ook zonder boeken.
 function boekenBlok() {
   const boeken = gesorteerdeBoeken();
   return [
-    el("div", { class: "kopregel" }, el("h3", {}, "Boeken"),
-      el("button", { class: "link", onclick: () => wisselRechts("leeslijst") }, "📚 Lijst beheren")),
+    el("h3", {}, "Boeken"),
     ...(boeken.length
       ? [el("div", { class: "leesgroep compact" }, ...boeken.map((i) =>
           el("button", { class: "actie", title: `Toevoegen aan ${i.naam}`, onclick: () => voegToeAan(i) },
             el("span", { class: "tekst" }, i.naam))))]
       : []),
+    el("button", { class: "link boekenlink", onclick: () => wisselRechts("leeslijst") }, "📚 Lijst beheren"),
   ];
 }
 
