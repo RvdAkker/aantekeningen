@@ -9,12 +9,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Aantekeningen">
-<meta name="theme-color" content="#fbfaf8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1f1f1f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfaf8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<script>
+  // Thema zetten vóór het tekenen (geen witte flits): eigen keuze, anders dat van het systeem. Verder in app.js.
+  try { document.documentElement.dataset.thema = localStorage.getItem("klad.thema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "donker" : "licht"); } catch {}
+</script>
 </head>
 <body>
 <header class="bar">
@@ -22,6 +25,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
     <span id="teller" class="teller">0</span>
   </button>
+  <button id="btnThema" class="thema" title="Wissel tussen licht en donker" aria-label="Wissel tussen licht en donker">🌙</button>
   <div class="titel">Aantekeningen</div>
   <span id="telling" class="telling" title="Tekens en woorden">0c 0w</span>
   <button id="btnPlak" class="knop" title="Klembord plakken in de notitie" aria-label="Klembord plakken in de notitie">

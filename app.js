@@ -14,6 +14,7 @@ const SLEUTEL = {
   leeslijst: "klad.leeslijst",
   snelmenu: "klad.snelmenu", // namen van de acties in het snelmenu
   boekvolgorde: "klad.boekvolgorde", // paden van de boeken in de eigen volgorde
+  thema: "klad.thema", // "licht" of "donker" (gewone tekst, ook gelezen in <head>); leeg = systeem volgen
 };
 const DAG = 24 * 60 * 60 * 1000;
 const BEWAARDAGEN = 30;
@@ -769,6 +770,21 @@ $("#btnPlak").addEventListener("click", async () => {
   editor.dispatchEvent(new Event("input"));
   editor.focus();
 });
+// Licht/donker: 🌙 = nu licht (tik voor donker), ☀️ = nu donker. Zonder eigen keuze volgt de app het systeem.
+const systeemDonker = matchMedia("(prefers-color-scheme: dark)");
+const huidigThema = () => localStorage.getItem(SLEUTEL.thema) || (systeemDonker.matches ? "donker" : "licht");
+function toonThema() {
+  const donker = huidigThema() === "donker";
+  document.documentElement.dataset.thema = donker ? "donker" : "licht";
+  $("#btnThema").textContent = donker ? "☀️" : "🌙";
+  $('meta[name="theme-color"]').content = donker ? "#1f1f1f" : "#fbfaf8";
+}
+$("#btnThema").addEventListener("click", () => {
+  localStorage.setItem(SLEUTEL.thema, huidigThema() === "donker" ? "licht" : "donker");
+  toonThema();
+});
+systeemDonker.addEventListener("change", toonThema);
+toonThema();
 $("#btnWeg").addEventListener("click", () => {
   const n = huidige();
   if (isLeeg(n)) return toast("De notitie is al leeg");
@@ -811,6 +827,7 @@ window.addEventListener("pagehide", bewaar);
 window.addEventListener("focus", () => cursorInNotitie());
 // Een tweede venster (bijv. op de Mac) houdt zo dezelfde stand bij.
 window.addEventListener("storage", (e) => {
+  if (e.key === SLEUTEL.thema) toonThema();
   if (e.key === SLEUTEL.notities) {
     notities = leesJSON(SLEUTEL.notities, []);
     if (document.activeElement !== editor) toonHuidige();

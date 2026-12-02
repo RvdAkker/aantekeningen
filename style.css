@@ -12,22 +12,22 @@
   --gevaar: #c23f3f;
   /* Ruimte voor de thuisbalk onderin; 0 zolang het toetsenbord open is (app.js zet .toetsenbord) */
   --onder: env(safe-area-inset-bottom);
-  color-scheme: light dark;
+  color-scheme: light;
 }
 :root.toetsenbord { --onder: 0px; }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1a1a1a;
-    --bar: #1f1f1f;
-    --vlak: #232323;
-    --tekst: #dcddde;
-    --zacht: #8a8a8a;
-    --lijn: #3a3a3a;
-    --accent: #F26419;
-    --accent-tekst: #ffffff;
-    --kies: rgba(242, 100, 25, 0.18);
-    --gevaar: #ff5c5c;
-  }
+/* Donker: data-thema op <html> (eigen keuze via de maanknop, anders het systeem; zie <head> en app.js) */
+:root[data-thema="donker"] {
+  --bg: #1a1a1a;
+  --bar: #1f1f1f;
+  --vlak: #232323;
+  --tekst: #dcddde;
+  --zacht: #8a8a8a;
+  --lijn: #3a3a3a;
+  --accent: #F26419;
+  --accent-tekst: #ffffff;
+  --kies: rgba(242, 100, 25, 0.18);
+  --gevaar: #ff5c5c;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -85,6 +85,14 @@ body {
 #btnActies svg { width: 26px; height: 26px; stroke: none; }
 #btnActies circle { fill: #111; }
 #btnActies path { fill: var(--accent); }
+/* Licht/donker, zelfde ronde knop als op het takendashboard */
+.thema {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; margin-left: 4px; padding: 0;
+  border: 1px solid var(--lijn); border-radius: 999px; background: var(--vlak); color: var(--tekst);
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+.thema:hover { border-color: var(--accent); }
 /* Tekens en woorden van de notitie, klein en lichtgrijs */
 .telling { flex: none; margin: 0 6px; font-size: 12px; color: var(--zacht); opacity: .75; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .teller { font-size: 14px; font-variant-numeric: tabular-nums; }
