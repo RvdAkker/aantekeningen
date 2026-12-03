@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="vendor/codemirror.js">
 <script>
   // Thema zetten vóór het tekenen (geen witte flits): eigen keuze, anders dat van het systeem. Verder in app.js.
   try { document.documentElement.dataset.thema = localStorage.getItem("klad.thema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "donker" : "licht"); } catch {}
@@ -44,10 +45,7 @@
 </header>
 
 <main>
-  <div class="schrijfvlak">
-    <div id="opmaak" class="opmaak" aria-hidden="true"><div></div></div>
-    <textarea id="editor" placeholder="Begin met typen…" spellcheck="true" autocapitalize="sentences" aria-label="Notitie"></textarea>
-  </div>
+  <div id="editor" class="schrijfvlak"></div>
   <nav id="snelmenu" class="snelmenu" aria-label="Snelmenu" hidden></nav>
 </main>
 
@@ -118,6 +116,6 @@
 
 <div id="toast" class="toast" role="status" hidden><span></span><button type="button"></button></div>
 
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

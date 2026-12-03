@@ -1,4 +1,8 @@
-"use strict";
+// Het invoerveld is CodeMirror 6 (dezelfde editor als Obsidian), als één bundel in vendor/ (zie vendor/bron).
+import {
+  EditorState, StateField, EditorView, Decoration, keymap, placeholder,
+  history, historyKeymap, standardKeymap, insertNewline,
+} from "./vendor/codemirror.js";
 
 // Aantekeningen — tijdelijke inbox die notities via Advanced URI doorzet naar Obsidian.
 // Alles blijft lokaal in deze browser (localStorage); er is bewust geen synchronisatie.
@@ -101,7 +105,6 @@ function bewaarStraks() {
 
 // ── Notities ───────────────────────────────────────────────────
 const $ = (s) => document.querySelector(s);
-const editor = $("#editor");
 const nieuwId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const vind = (id) => notities.find((n) => n.id === id);
 const isLeeg = (n) => !n.tekst.trim();
@@ -125,77 +128,107 @@ function opruimen() {
   notities = notities.filter((n) => (n.verwijderd ? n.verwijderd > grens : n.id === huidigId || !isLeeg(n)));
 }
 
+// ── Opmaak: Markdown zoals in Obsidian ─────────────────────────
+// Kopjes (# / ## / ###) krijgen hun eigen kleur, grootte en dikte, net als in Obsidian (ITS-thema);
+// verder **vet**, ==arceren== en links ([[wiki]], [tekst](url), https://…). Tekens als ** blijven zichtbaar,
+// gedimd. Het zijn alleen CSS-klassen (zie .md-* in style.css); de tekst zelf verandert niet.
+const INLINE = /\[\[([^\]\n]+)\]\]|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()\]]+)|(\*\*|__)(?=\S)(.*?\S)\5|==(?=\S)(.*?\S)==/g;
+const MD = {
+  teken: Decoration.mark({ class: "md-teken" }),
+  link: Decoration.mark({ class: "md-link" }),
+  vet: Decoration.mark({ class: "md-vet" }),
+  mark: Decoration.mark({ class: "md-mark" }),
+  kop: [1, 2, 3].map((n) => Decoration.line({ class: `md-h${n}` })),
+};
+// t begint in het document op positie "op"; de stukken komen in "uit".
+function inline(t, op, uit) {
+  for (const m of t.matchAll(INLINE)) {
+    const [heel, wiki, tekst, , kaal, vet, vetIn, mark] = m;
+    const a = op + m.index;
+    const z = a + heel.length;
+    const omhul = (n, deco, binnen) => {
+      uit.push(MD.teken.range(a, a + n), deco.range(a + n, z - n), MD.teken.range(z - n, z));
+      if (binnen !== undefined) inline(binnen, a + n, uit);
+    };
+    if (wiki !== undefined) omhul(2, MD.link);
+    else if (tekst !== undefined) {
+      const e = a + 1 + tekst.length; // [tekst](url): alleen de tekst als link, "](url)" gedimd
+      uit.push(MD.teken.range(a, a + 1), MD.link.range(a + 1, e), MD.teken.range(e, z));
+      inline(tekst, a + 1, uit);
+    } else if (kaal !== undefined) uit.push(MD.link.range(a, z));
+    else if (vet !== undefined) omhul(vet.length, MD.vet, vetIn);
+    else omhul(2, MD.mark, mark);
+  }
+}
+function bouwOpmaak(doc) {
+  const uit = [];
+  for (let i = 1; i <= doc.lines; i++) {
+    const regel = doc.line(i);
+    const kop = /^(#{1,3})[ \t]/.exec(regel.text); // "# Titel"; "#tag" en "####" niet
+    const n = kop ? kop[1].length : 0;
+    if (kop) uit.push(MD.kop[n - 1].range(regel.from), MD.teken.range(regel.from, regel.from + n));
+    inline(regel.text.slice(n), regel.from + n, uit);
+  }
+  return Decoration.set(uit, true);
+}
+// Voor het hele document (notities zijn kort), zodat CodeMirror de hoogte van elke regel kent.
+const opmaakVeld = StateField.define({
+  create: (state) => bouwOpmaak(state.doc),
+  update: (deco, tr) => (tr.docChanged ? bouwOpmaak(tr.state.doc) : deco),
+  provide: (veld) => EditorView.decorations.from(veld),
+});
+
+// ── Invoerveld ─────────────────────────────────────────────────
+const extensies = [
+  history(),
+  // Enter: eerst de lijst laten doorlopen (vervolgLijst), anders een gewone nieuwe regel zonder inspringen.
+  // Op iPhone/iPad laat CodeMirror de Enter eerst gewoon gebeuren (dan werkt de autocorrectie) en roept
+  // daarna deze toets aan; die vervangt dan het resultaat.
+  keymap.of([{ key: "Enter", run: (v) => vervolgLijst(v) || insertNewline(v), shift: insertNewline }]),
+  keymap.of([...standardKeymap, ...historyKeymap]),
+  EditorView.lineWrapping,
+  placeholder("Begin met typen…"),
+  opmaakVeld,
+  EditorView.contentAttributes.of({
+    spellcheck: "true", autocorrect: "on", autocapitalize: "sentences", "aria-label": "Notitie",
+  }),
+  EditorView.domEventHandlers({
+    // Geen opmaak van de browser zelf (⌘I, ⌘U in Safari): de notitie is platte tekst.
+    beforeinput: (e) => {
+      if (!e.inputType.startsWith("format")) return false;
+      e.preventDefault();
+      return true;
+    },
+  }),
+  EditorView.updateListener.of((u) => {
+    if (!u.docChanged) return;
+    const n = huidige();
+    n.tekst = u.state.doc.toString();
+    n.aangepast = Date.now();
+    telTekst();
+    bewaarStraks();
+  }),
+];
+// Cursor aan het eind, net als een textarea na het zetten van de tekst (de plakknop plakt dan achteraan).
+const maakState = (tekst) => EditorState.create({ doc: tekst, selection: { anchor: tekst.length }, extensions: extensies });
+const view = new EditorView({ parent: $("#editor"), state: maakState("") });
+const tekstVanEditor = () => view.state.doc.toString();
+
+// Een andere notitie (of dezelfde, maar elders gewijzigd): nieuwe toestand, dus ook een nieuwe ongedaan-maken-lijst.
 function toonHuidige() {
   const n = huidige();
-  if (editor.value !== n.tekst) {
-    editor.value = n.tekst;
-    editor.scrollTop = 0;
+  if (tekstVanEditor() !== n.tekst) {
+    view.setState(maakState(n.tekst));
+    view.scrollDOM.scrollTop = 0;
   }
-  toonOpmaak();
   telTekst();
   ververs();
 }
 
-// ── Opmaak: Markdown-kleuren zoals in Obsidian ─────────────────
-// Het invoerveld blijft een gewone textarea (ongedaan maken, autocorrectie en lijsten blijven werken).
-// De tekst daarin is doorzichtig; #opmaak eronder toont dezelfde tekst met kleuren voor # / ## / ###,
-// **vet**, ==arceren== en links ([[wiki]], [tekst](url), https://…). Tekens als ** blijven zichtbaar, gedimd.
-const opmaak = $("#opmaak");
-// Safari op iPhone/iPad zet de tekst in een textarea een paar pixels naar binnen (links en rechts), andere
-// browsers niet. Niet gokken maar meten: twee onzichtbare proefvelden van 10 en 20 kolommen; het verschil is
-// 10 tekens, wat overblijft is de binnenruimte. De opmaaklaag krijgt dezelfde ruimte (--binnenruimte).
-function meetBinnenruimte() {
-  const proef = el("div", { class: "proef", "aria-hidden": "true" },
-    el("textarea", { cols: "10", tabindex: "-1" }), el("textarea", { cols: "20", tabindex: "-1" }));
-  document.body.append(proef);
-  const [smal, breed] = [...proef.children].map((t) => t.getBoundingClientRect().width);
-  proef.remove();
-  const binnen = Math.floor((2 * smal - breed) / 2); // per kant; afronding van de kolommen geeft hooguit +½
-  return binnen >= 1 && binnen <= 4 ? binnen : 0;
-}
-const binnenruimte = meetBinnenruimte();
-document.documentElement.style.setProperty("--binnenruimte", `${binnenruimte}px`);
-const ontsnap = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const teken = (t) => `<span class="md-teken">${ontsnap(t)}</span>`;
-const INLINE = /\[\[([^\]\n]+)\]\]|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()\]]+)|(\*\*|__)(?=\S)(.*?\S)\5|==(?=\S)(.*?\S)==/g;
-function inline(t) {
-  let uit = "";
-  let vanaf = 0;
-  for (const m of t.matchAll(INLINE)) {
-    const [heel, wiki, tekst, url, kaal, vet, vetIn, mark] = m;
-    uit += ontsnap(t.slice(vanaf, m.index));
-    if (wiki !== undefined) uit += teken("[[") + `<span class="md-link">${ontsnap(wiki)}</span>` + teken("]]");
-    else if (tekst !== undefined) uit += teken("[") + `<span class="md-link">${inline(tekst)}</span>` + teken(`](${url})`);
-    else if (kaal !== undefined) uit += `<span class="md-link">${ontsnap(kaal)}</span>`;
-    else if (vet !== undefined) uit += teken(vet) + `<span class="md-vet">${inline(vetIn)}</span>` + teken(vet);
-    else uit += teken("==") + `<span class="md-mark">${inline(mark)}</span>` + teken("==");
-    vanaf = m.index + heel.length;
-  }
-  return uit + ontsnap(t.slice(vanaf));
-}
-function opmaakHtml(tekst) {
-  const html = tekst.split("\n").map((regel) => {
-    const kop = /^(#{1,3})([ \t].*)$/.exec(regel); // "# Titel"; "#tag" en "####" niet
-    return kop ? `<span class="md-h${kop[1].length}">${teken(kop[1])}${inline(kop[2])}</span>` : inline(regel);
-  }).join("\n");
-  return tekst.endsWith("\n") ? html + " " : html; // anders telt de lege laatste regel niet mee
-}
-function toonOpmaak() {
-  opmaak.firstElementChild.innerHTML = opmaakHtml(editor.value);
-  volgEditor();
-}
-// Even breed als het tekstdeel van de textarea (zonder een eventuele schuifbalk) en even ver gescrold.
-function volgEditor() {
-  opmaak.style.width = `${editor.clientWidth}px`;
-  opmaak.scrollTop = editor.scrollTop;
-}
-editor.addEventListener("scroll", () => { opmaak.scrollTop = editor.scrollTop; });
-new ResizeObserver(volgEditor).observe(editor);
-
 // Teller in de balk: "9c" met "1w" eronder (white-space: pre). Tekens = alles (ook spaties en regeleinden);
 // woorden = stukken zonder spaties met minstens één letter of cijfer (een los "-" telt niet).
 function telTekst() {
-  const tekst = editor.value;
+  const tekst = tekstVanEditor();
   const woorden = (tekst.match(/\S+/g) || []).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   $("#telling").textContent = `${[...tekst].length}c\n${woorden}w`;
 }
@@ -211,7 +244,7 @@ function nieuweNotitie() {
   const h = vind(huidigId);
   if (!(h && !h.verwijderd && isLeeg(h))) maakNieuw();
   wissel(huidigId);
-  editor.focus();
+  view.focus();
 }
 
 function openNotitie(id) {
@@ -219,7 +252,7 @@ function openNotitie(id) {
   if (!n || n.verwijderd) return;
   wissel(id);
   if (smal()) sluitPanelen();
-  editor.focus();
+  view.focus();
 }
 
 function naarPrullenmand(id) {
@@ -770,16 +803,16 @@ frm.addEventListener("submit", (e) => {
 // ── Opsommingen ────────────────────────────────────────────────
 // Na Enter op een regel met "- ", "* ", "+ ", "• ", "1. " of "1) " (ook met "[ ] ") komt hetzelfde
 // teken of het volgende nummer op de nieuwe regel. Enter op een leeg item haalt het teken weg.
-// Dit gebeurt ná de gewone Enter (input-gebeurtenis), zodat autocorrectie op iOS gewoon werkt.
+// Dit is de Enter-toets van CodeMirror (zie extensies); op iOS komt die ná de gewone Enter, zodat autocorrectie werkt.
 const LIJSTREGEL = /^(\s*)(?:([-*+•])|(\d+)([.)]))(\s+)(\[[ xX]\]\s+)?(.*)$/;
-function zetTekstIn(van, tot, tekst) {
-  editor.setSelectionRange(van, tot);
-  // execCommand houdt ongedaan maken (⌘Z) intact; anders gewoon vervangen.
-  const gelukt = tekst ? document.execCommand("insertText", false, tekst) : document.execCommand("delete");
-  if (!gelukt) {
-    editor.setRangeText(tekst, van, tot, "end");
-    editor.dispatchEvent(new Event("input"));
-  }
+// Eén wijziging = één stap voor ongedaan maken (⌘Z). De selectie daarna telt in de nieuwe tekst.
+function zetTekstIn(van, tot, tekst, selVan = van + tekst.length, selTot = selVan) {
+  view.dispatch({
+    changes: { from: van, to: tot, insert: tekst },
+    selection: { anchor: selVan, head: selTot },
+    scrollIntoView: true,
+    userEvent: "input",
+  });
 }
 // Arceren (⌘H of ⌘⇧H, teken "==") en vet (⌘B, teken "**"): het teken om de selectie, of weghalen als het er al
 // omheen staat. Zonder selectie: ==|== of **|**. Over meerdere regels: per regel, na een eventueel kopje-,
@@ -787,9 +820,8 @@ function zetTekstIn(van, tot, tekst) {
 const REGELBEGIN = /^(\s*(?:#{1,6}\s+|(?:[-*+•]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?)(.*?)(\s*)$/;
 function wisselOpmaak(teken) {
   const n = teken.length;
-  const t = editor.value;
-  let a = editor.selectionStart;
-  let b = editor.selectionEnd;
+  const t = tekstVanEditor();
+  let { from: a, to: b } = view.state.selection.main;
   while (a < b && /\s/.test(t[a])) a++; // spatie of regeleinde aan de rand van de selectie niet meenemen
   while (b > a && /\s/.test(t[b - 1])) b--;
   const sel = t.slice(a, b);
@@ -799,44 +831,31 @@ function wisselOpmaak(teken) {
     const weg = gevuld.length > 0 && gevuld.every((m) => m[2].length >= 2 * n && m[2].startsWith(teken) && m[2].endsWith(teken));
     const nieuw = regels.map(([, begin, kern, eind]) =>
       !kern ? begin + eind : begin + (weg ? kern.slice(n, -n) : teken + kern + teken) + eind).join("\n");
-    zetTekstIn(a, b, nieuw);
-    editor.setSelectionRange(a, a + nieuw.length);
+    zetTekstIn(a, b, nieuw, a, a + nieuw.length);
   } else if (a >= n && t.slice(a - n, a) === teken && t.slice(b, b + n) === teken) {
-    zetTekstIn(a - n, b + n, sel);
-    editor.setSelectionRange(a - n, b - n);
+    zetTekstIn(a - n, b + n, sel, a - n, b - n);
   } else if (sel.length >= 2 * n && sel.startsWith(teken) && sel.endsWith(teken)) {
-    zetTekstIn(a, b, sel.slice(n, -n));
-    editor.setSelectionRange(a, b - 2 * n);
+    zetTekstIn(a, b, sel.slice(n, -n), a, b - 2 * n);
   } else {
-    zetTekstIn(a, b, teken + sel + teken);
-    editor.setSelectionRange(a + n, b + n);
+    zetTekstIn(a, b, teken + sel + teken, a + n, b + n);
   }
 }
-function vervolgLijst() {
-  const pos = editor.selectionStart;
-  const tekst = editor.value;
-  if (pos !== editor.selectionEnd || tekst[pos - 1] !== "\n") return;
-  const begin = tekst.lastIndexOf("\n", pos - 2) + 1;
-  const m = tekst.slice(begin, pos - 1).match(LIJSTREGEL);
-  if (!m) return;
+// Geeft true als de Enter hiermee is afgehandeld; anders volgt een gewone nieuwe regel.
+function vervolgLijst(v) {
+  const { state } = v;
+  const sel = state.selection.main;
+  if (!sel.empty || state.selection.ranges.length > 1) return false;
+  const regel = state.doc.lineAt(sel.head);
+  const m = state.sliceDoc(regel.from, sel.head).match(LIJSTREGEL);
+  if (!m) return false;
   const [, inspring, teken, nummer, scheiding, spatie, vakje, rest] = m;
-  const einde = tekst.indexOf("\n", pos);
-  const naCursor = tekst.slice(pos, einde < 0 ? tekst.length : einde);
-  if (!rest.trim() && !naCursor.trim()) return zetTekstIn(begin, pos, ""); // leeg item: lijst stoppen
-  zetTekstIn(pos, pos, inspring + (teken || `${Number(nummer) + 1}${scheiding}`) + spatie + (vakje ? "[ ] " : ""));
+  const naCursor = state.sliceDoc(sel.head, regel.to);
+  if (!rest.trim() && !naCursor.trim()) zetTekstIn(regel.from, sel.head, ""); // leeg item: lijst stoppen
+  else zetTekstIn(sel.head, sel.head, "\n" + inspring + (teken || `${Number(nummer) + 1}${scheiding}`) + spatie + (vakje ? "[ ] " : ""));
+  return true;
 }
-const isEnter = (e) => e.inputType === "insertLineBreak" || e.inputType === "insertParagraph" || (e.inputType === "insertText" && e.data === "\n");
 
 // ── Gebeurtenissen ─────────────────────────────────────────────
-editor.addEventListener("input", (e) => {
-  if (isEnter(e) && !e.isComposing) vervolgLijst();
-  const n = huidige();
-  n.tekst = editor.value;
-  n.aangepast = Date.now();
-  toonOpmaak();
-  telTekst();
-  bewaarStraks();
-});
 $("#btnLijst").addEventListener("click", () => wisselPaneel("lijst"));
 $("#btnActies").addEventListener("click", () => wisselRechts("acties"));
 $("#btnVerversLeeslijst").addEventListener("click", () =>
@@ -852,12 +871,11 @@ $("#btnPlak").addEventListener("click", async () => {
     return toast("Geen toegang tot het klembord");
   }
   if (!tekst) return toast("Het klembord is leeg");
-  const start = editor.selectionStart ?? editor.value.length;
-  const eind = editor.selectionEnd ?? start;
-  const achteraan = start === editor.value.length && editor.value && !editor.value.endsWith("\n");
-  editor.setRangeText((achteraan ? "\n" : "") + tekst, start, eind, "end");
-  editor.dispatchEvent(new Event("input"));
-  editor.focus();
+  const huidigeTekst = tekstVanEditor();
+  const { from, to } = view.state.selection.main;
+  const achteraan = from === huidigeTekst.length && huidigeTekst && !huidigeTekst.endsWith("\n");
+  zetTekstIn(from, to, (achteraan ? "\n" : "") + tekst.replace(/\r\n?/g, "\n"));
+  view.focus();
 });
 // Licht/donker: 🌙 = nu licht (tik voor donker), ☀️ = nu donker. Zonder eigen keuze volgt de app het systeem.
 const systeemDonker = matchMedia("(prefers-color-scheme: dark)");
@@ -892,7 +910,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && smal()) sluitPanelen();
   // In de notitie: ⌘H of ⌘⇧H = arceren, ⌘B = vet. Zonder preventDefault gaat ⌘⇧H naar de startpagina.
   // (⌘H verbergt op de Mac de app, tenzij "Verberg …" in Systeeminstellingen een andere toets heeft.)
-  if (e.metaKey && !e.ctrlKey && !e.altKey && document.activeElement === editor && !dlg.open) {
+  if (e.metaKey && !e.ctrlKey && !e.altKey && view.hasFocus && !dlg.open) {
     const toets = (e.key || "").toLowerCase();
     const teken = toets === "h" || e.code === "KeyH" ? "=="
       : !e.shiftKey && (toets === "b" || e.code === "KeyB") ? "**" : "";
@@ -931,7 +949,7 @@ window.addEventListener("storage", (e) => {
   if (e.key === SLEUTEL.thema) toonThema();
   if (e.key === SLEUTEL.notities) {
     notities = leesJSON(SLEUTEL.notities, []);
-    if (document.activeElement !== editor) toonHuidige();
+    if (!view.hasFocus) toonHuidige();
     else ververs();
   }
   if (e.key === SLEUTEL.instellingen) {
@@ -969,12 +987,11 @@ function cursorInNotitie({ naarEinde = false } = {}) {
   if (dlg.open || document.hidden) return;
   if (smal() && document.body.matches(".lijst-open, .acties-open")) return;
   const actief = document.activeElement;
-  if (actief && actief !== editor && actief.matches("input, textarea, select")) return;
-  editor.focus({ preventScroll: true });
+  if (actief && !view.hasFocus && actief.matches("input, textarea, select")) return;
+  view.focus();
   if (naarEinde) {
-    const eind = editor.value.length;
-    editor.setSelectionRange(eind, eind);
-    editor.scrollTop = editor.scrollHeight;
+    const eind = view.state.doc.length;
+    view.dispatch({ selection: { anchor: eind }, effects: EditorView.scrollIntoView(eind, { y: "end" }) });
   }
 }
 
