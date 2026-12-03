@@ -781,10 +781,12 @@ function zetTekstIn(van, tot, tekst) {
     editor.dispatchEvent(new Event("input"));
   }
 }
-// Arceren (⌘H of ⌘⇧H): ==…== om de selectie, of weghalen als het er al omheen staat. Zonder selectie: ==|==.
-// Over meerdere regels: per regel, na een eventueel kopje-, opsommings- of nummerteken (anders is het geen lijst meer).
+// Arceren (⌘H of ⌘⇧H, teken "==") en vet (⌘B, teken "**"): het teken om de selectie, of weghalen als het er al
+// omheen staat. Zonder selectie: ==|== of **|**. Over meerdere regels: per regel, na een eventueel kopje-,
+// opsommings- of nummerteken (anders is het geen lijst meer).
 const REGELBEGIN = /^(\s*(?:#{1,6}\s+|(?:[-*+•]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?)(.*?)(\s*)$/;
-function wisselArcering() {
+function wisselOpmaak(teken) {
+  const n = teken.length;
   const t = editor.value;
   let a = editor.selectionStart;
   let b = editor.selectionEnd;
@@ -794,20 +796,20 @@ function wisselArcering() {
   if (sel.includes("\n")) {
     const regels = sel.split("\n").map((r) => REGELBEGIN.exec(r));
     const gevuld = regels.filter((m) => m[2]);
-    const weg = gevuld.length > 0 && gevuld.every((m) => m[2].length >= 4 && m[2].startsWith("==") && m[2].endsWith("=="));
+    const weg = gevuld.length > 0 && gevuld.every((m) => m[2].length >= 2 * n && m[2].startsWith(teken) && m[2].endsWith(teken));
     const nieuw = regels.map(([, begin, kern, eind]) =>
-      !kern ? begin + eind : begin + (weg ? kern.slice(2, -2) : `==${kern}==`) + eind).join("\n");
+      !kern ? begin + eind : begin + (weg ? kern.slice(n, -n) : teken + kern + teken) + eind).join("\n");
     zetTekstIn(a, b, nieuw);
     editor.setSelectionRange(a, a + nieuw.length);
-  } else if (a >= 2 && t.slice(a - 2, a) === "==" && t.slice(b, b + 2) === "==") {
-    zetTekstIn(a - 2, b + 2, sel);
-    editor.setSelectionRange(a - 2, b - 2);
-  } else if (sel.length >= 4 && sel.startsWith("==") && sel.endsWith("==")) {
-    zetTekstIn(a, b, sel.slice(2, -2));
-    editor.setSelectionRange(a, b - 4);
+  } else if (a >= n && t.slice(a - n, a) === teken && t.slice(b, b + n) === teken) {
+    zetTekstIn(a - n, b + n, sel);
+    editor.setSelectionRange(a - n, b - n);
+  } else if (sel.length >= 2 * n && sel.startsWith(teken) && sel.endsWith(teken)) {
+    zetTekstIn(a, b, sel.slice(n, -n));
+    editor.setSelectionRange(a, b - 2 * n);
   } else {
-    zetTekstIn(a, b, `==${sel}==`);
-    editor.setSelectionRange(a + 2, b + 2);
+    zetTekstIn(a, b, teken + sel + teken);
+    editor.setSelectionRange(a + n, b + n);
   }
 }
 function vervolgLijst() {
@@ -888,12 +890,17 @@ document.querySelectorAll(".segment button").forEach((b) =>
 $("#zoek").addEventListener("input", (e) => { zoekterm = e.target.value.trim(); renderLijst(); });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && smal()) sluitPanelen();
-  // ⌘H of ⌘⇧H in de notitie = arceren. Zonder preventDefault verbergt ⌘H de app (Mac) en gaat ⌘⇧H naar de startpagina.
-  if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key.toLowerCase() === "h" || e.code === "KeyH")
-      && document.activeElement === editor && !dlg.open) {
-    e.preventDefault();
-    if (!e.repeat) wisselArcering();
-    return;
+  // In de notitie: ⌘H of ⌘⇧H = arceren, ⌘B = vet. Zonder preventDefault gaat ⌘⇧H naar de startpagina.
+  // (⌘H verbergt op de Mac de app, tenzij "Verberg …" in Systeeminstellingen een andere toets heeft.)
+  if (e.metaKey && !e.ctrlKey && !e.altKey && document.activeElement === editor && !dlg.open) {
+    const toets = (e.key || "").toLowerCase();
+    const teken = toets === "h" || e.code === "KeyH" ? "=="
+      : !e.shiftKey && (toets === "b" || e.code === "KeyB") ? "**" : "";
+    if (teken) {
+      e.preventDefault();
+      if (!e.repeat) wisselOpmaak(teken);
+      return;
+    }
   }
   // ⌘[ = linkerpaneel (inbox en prullenmand), ⌘] = actiepaneel; nog een keer = weg.
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || dlg.open) return;
