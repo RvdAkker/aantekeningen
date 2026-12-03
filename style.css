@@ -145,7 +145,10 @@ main { grid-area: editor; display: flex; flex-direction: column; min-height: 0; 
 .met-snelmenu #editor { padding-bottom: 24px; }
 .opmaak { overflow: hidden; pointer-events: none; color: var(--tekst); }
 .opmaak > div { padding-bottom: 100vh; } /* altijd minstens zo ver te scrollen als het invoerveld */
-.ios .opmaak > div { margin: 0 3px; } /* iOS geeft een textarea 3px extra ruimte links en rechts */
+.opmaak > div { margin: 0 var(--binnenruimte, 0px); } /* gemeten in app.js: Safari op iPhone/iPad zet textarea-tekst iets naar binnen */
+/* Proefvelden om die binnenruimte te meten (meetBinnenruimte), onzichtbaar en buiten beeld */
+.proef { position: absolute; left: -9999px; top: 0; visibility: hidden; display: flex; flex-direction: column; align-items: flex-start; }
+.proef textarea { width: auto; height: 20px; margin: 0; padding: 0; border: 0; overflow: hidden; resize: none; font: inherit; font-size: 18px; }
 .md-teken { opacity: .45; }
 .md-h1, .md-h2, .md-h3, .md-vet { -webkit-text-stroke: .025em currentColor; } /* iets dikker zonder breder te worden */
 .md-h1 { color: var(--md-h1); }

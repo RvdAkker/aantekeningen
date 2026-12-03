@@ -141,8 +141,20 @@ function toonHuidige() {
 // De tekst daarin is doorzichtig; #opmaak eronder toont dezelfde tekst met kleuren voor # / ## / ###,
 // **vet**, ==arceren== en links ([[wiki]], [tekst](url), https://…). Tekens als ** blijven zichtbaar, gedimd.
 const opmaak = $("#opmaak");
-document.documentElement.classList.toggle("ios",
-  /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+// Safari op iPhone/iPad zet de tekst in een textarea een paar pixels naar binnen (links en rechts), andere
+// browsers niet. Niet gokken maar meten: twee onzichtbare proefvelden van 10 en 20 kolommen; het verschil is
+// 10 tekens, wat overblijft is de binnenruimte. De opmaaklaag krijgt dezelfde ruimte (--binnenruimte).
+function meetBinnenruimte() {
+  const proef = el("div", { class: "proef", "aria-hidden": "true" },
+    el("textarea", { cols: "10", tabindex: "-1" }), el("textarea", { cols: "20", tabindex: "-1" }));
+  document.body.append(proef);
+  const [smal, breed] = [...proef.children].map((t) => t.getBoundingClientRect().width);
+  proef.remove();
+  const binnen = Math.floor((2 * smal - breed) / 2); // per kant; afronding van de kolommen geeft hooguit +½
+  return binnen >= 1 && binnen <= 4 ? binnen : 0;
+}
+const binnenruimte = meetBinnenruimte();
+document.documentElement.style.setProperty("--binnenruimte", `${binnenruimte}px`);
 const ontsnap = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const teken = (t) => `<span class="md-teken">${ontsnap(t)}</span>`;
 const INLINE = /\[\[([^\]\n]+)\]\]|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()\]]+)|(\*\*|__)(?=\S)(.*?\S)\5|==(?=\S)(.*?\S)==/g;

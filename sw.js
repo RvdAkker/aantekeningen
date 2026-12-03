@@ -1,5 +1,5 @@
 // Service worker: houdt Aantekeningen offline bruikbaar. Verhoog VERSIE na elke wijziging.
-const VERSIE = "aantekeningen-v36";
+const VERSIE = "aantekeningen-v37";
 const BESTANDEN = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
