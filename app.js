@@ -781,6 +781,35 @@ function zetTekstIn(van, tot, tekst) {
     editor.dispatchEvent(new Event("input"));
   }
 }
+// Arceren (⌘H of ⌘⇧H): ==…== om de selectie, of weghalen als het er al omheen staat. Zonder selectie: ==|==.
+// Over meerdere regels: per regel, na een eventueel kopje-, opsommings- of nummerteken (anders is het geen lijst meer).
+const REGELBEGIN = /^(\s*(?:#{1,6}\s+|(?:[-*+•]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?)(.*?)(\s*)$/;
+function wisselArcering() {
+  const t = editor.value;
+  let a = editor.selectionStart;
+  let b = editor.selectionEnd;
+  while (a < b && /\s/.test(t[a])) a++; // spatie of regeleinde aan de rand van de selectie niet meenemen
+  while (b > a && /\s/.test(t[b - 1])) b--;
+  const sel = t.slice(a, b);
+  if (sel.includes("\n")) {
+    const regels = sel.split("\n").map((r) => REGELBEGIN.exec(r));
+    const gevuld = regels.filter((m) => m[2]);
+    const weg = gevuld.length > 0 && gevuld.every((m) => m[2].length >= 4 && m[2].startsWith("==") && m[2].endsWith("=="));
+    const nieuw = regels.map(([, begin, kern, eind]) =>
+      !kern ? begin + eind : begin + (weg ? kern.slice(2, -2) : `==${kern}==`) + eind).join("\n");
+    zetTekstIn(a, b, nieuw);
+    editor.setSelectionRange(a, a + nieuw.length);
+  } else if (a >= 2 && t.slice(a - 2, a) === "==" && t.slice(b, b + 2) === "==") {
+    zetTekstIn(a - 2, b + 2, sel);
+    editor.setSelectionRange(a - 2, b - 2);
+  } else if (sel.length >= 4 && sel.startsWith("==") && sel.endsWith("==")) {
+    zetTekstIn(a, b, sel.slice(2, -2));
+    editor.setSelectionRange(a, b - 4);
+  } else {
+    zetTekstIn(a, b, `==${sel}==`);
+    editor.setSelectionRange(a + 2, b + 2);
+  }
+}
 function vervolgLijst() {
   const pos = editor.selectionStart;
   const tekst = editor.value;
@@ -859,6 +888,13 @@ document.querySelectorAll(".segment button").forEach((b) =>
 $("#zoek").addEventListener("input", (e) => { zoekterm = e.target.value.trim(); renderLijst(); });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && smal()) sluitPanelen();
+  // ⌘H of ⌘⇧H in de notitie = arceren. Zonder preventDefault verbergt ⌘H de app (Mac) en gaat ⌘⇧H naar de startpagina.
+  if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key.toLowerCase() === "h" || e.code === "KeyH")
+      && document.activeElement === editor && !dlg.open) {
+    e.preventDefault();
+    if (!e.repeat) wisselArcering();
+    return;
+  }
   // ⌘[ = linkerpaneel (inbox en prullenmand), ⌘] = actiepaneel; nog een keer = weg.
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || dlg.open) return;
   const links = e.key === "[" || e.code === "BracketLeft";
