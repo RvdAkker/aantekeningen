@@ -14,6 +14,23 @@ const STANDAARD_GROEPEN = [
   "Groente en fruit", "Vlees en vleeswaren", "Brood", "Zuivel", "Pasta en sauzen", "Glutenvrij", "Verzorging",
   "Kruiden en repen", "Snoep", "Koek en thee", "Drinken", "Chips en nootjes", "Overig", "Diepvries",
 ];
+// Trefwoorden per standaardgroep (gewone woorden, niets persoonlijks); alleen als voorstel, als het sjabloon geen raad weet.
+const TREFWOORDEN = {
+  "Groente en fruit": "appel peer banaan bananen sinaasappel mandarijn citroen limoen druif druiven aardbei aardbeien framboos frambozen bessen kiwi mango ananas meloen perzik nectarine pruim avocado tomaat tomaten komkommer paprika sla ijsbergsla rucola spinazie andijvie boerenkool prei uien sjalot knoflook wortel wortels winterpeen aardappel aardappelen kriel broccoli bloemkool courgette aubergine champignon champignons paddenstoelen sperziebonen boontjes erwten mais spruiten witlof radijs bleekselderij venkel bieten gember peterselie bieslook basilicum koriander groente groenten fruit",
+  "Vlees en vleeswaren": "vlees gehakt kip kipfilet kipdijen biefstuk steak worst worstjes rookworst braadworst spek spekjes bacon ham salami cervelaat rosbief filet fricandeau rollade hamburger hamburgers schnitzel karbonade shoarma kalkoen vleeswaren vis zalm tonijn kabeljauw garnalen",
+  "Brood": "brood broodje broodjes bolletjes bollen stokbrood croissant croissants beschuit crackers toast pistolets wraps tortilla krentenbollen",
+  "Zuivel": "melk karnemelk yoghurt kwark vla pudding kaas boter margarine roomboter room slagroom kookroom cremefraiche eieren skyr toetje toetjes zuivel",
+  "Pasta en sauzen": "pasta spaghetti macaroni penne fusilli tagliatelle lasagne noedels mie rijst couscous saus pastasaus pesto ketchup mayonaise mosterd tomatenpuree passata tomatenblokjes olie olijfolie azijn bouillon",
+  "Glutenvrij": "glutenvrij glutenvrije",
+  "Verzorging": "shampoo conditioner douchegel zeep handzeep tandpasta tandenborstel deodorant scheermesjes scheerschuim maandverband tampons inlegkruisjes dagcreme nachtcreme bodylotion zonnebrand zonnebrandcreme watten wattenstaafjes pleisters luiers billendoekjes haarlak mondwater flosdraad",
+  "Kruiden en repen": "kruiden kruidenmix peper zout poeder kaneel nootmuskaat oregano kerrie curry komijn reep repen mueslireep mueslirepen",
+  "Snoep": "snoep snoepjes drop dropjes chocolade chocola winegums zuurtjes lollys kauwgom spekkies marshmallows pepermunt toffees",
+  "Koek en thee": "koek koeken koekjes biscuit biscuits stroopwafels ontbijtkoek speculaas thee theezakjes koffie koffiebonen koffiepads cacao",
+  "Drinken": "water spa bronwater cola fanta sprite sap jus limonade siroop ranja bier wijn frisdrank icetea tonic",
+  "Chips en nootjes": "chips nootjes noten pinda pindas cashewnoten amandelen walnoten borrelnoten zoutjes popcorn",
+  "Overig": "wcpapier toiletpapier keukenrol keukenpapier vuilniszakken afvalzakken afwasmiddel vaatwastabletten wasmiddel wasverzachter allesreiniger schoonmaakmiddel sponsjes batterijen aluminiumfolie huishoudfolie diepvrieszakjes boterhamzakjes lucifers kaarsen pindakaas hagelslag jam chocopasta appelstroop honing",
+  "Diepvries": "diepvries ijs ijsjes friet patat frites pizza pizzas vissticks bitterballen kroketten frikandellen loempia ijsblokjes",
+};
 const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
 const UUR = 60 * 60 * 1000;
 
@@ -45,7 +62,7 @@ function leesLijst() {
     gezien: Number(l.gezien) || 0,
     items: (Array.isArray(l.items) ? l.items : [])
       .filter((i) => i && typeof i.naam === "string" && i.naam.trim())
-      .map((i) => ({ id: String(i.id || nieuwId()), naam: i.naam, af: !!i.af, t: Number(i.t) || 0 })),
+      .map((i) => ({ id: String(i.id || nieuwId()), naam: i.naam, af: !!i.af, t: Number(i.t) || 0, ...(i.alles ? { alles: i.alles === "af" ? "af" : true } : {}) })),
   };
 }
 function leesSjabloon() {
@@ -60,7 +77,6 @@ function leesSjabloon() {
 let lijst = leesLijst();
 let sjabloon = leesSjabloon();
 let bewerken = false; // sjabloon bewerken (niet bewaard)
-const uitgeklapt = new Set(); // groepen die klaar zijn, maar toch open (niet bewaard)
 
 const bewaarLijst = () => schrijf(SLEUTEL.lijst, lijst);
 // Nooit voorstellen (bij plakken of een foto): namen uit de app-groep e.d. Lokaal, niet in de code (openbare repo).
@@ -129,8 +145,10 @@ const aantalArtikelen = () => sjabloon.groepen.reduce((n, g) => n + g.artikelen.
 // ── Lijst wijzigen ─────────────────────────────────────────────
 // Afgevinkt artikel weer nodig: achteraan, net als een nieuw artikel (Simpel toont de volgorde van toevoegen).
 function weerNodig(item) {
+  const { alles, ...rest } = item; // zelf weer nodig: niet meer van "Alles aan"
   lijst.items = lijst.items.filter((i) => i !== item);
-  lijst.items.push({ ...item, af: false, t: Date.now() });
+  lijst.items.push({ ...rest, af: false, t: Date.now() });
+  return lijst.items.at(-1);
 }
 // Toevoegen met de schrijfwijze uit het sjabloon. Staat het er al op en is het afgevinkt, dan weer nodig.
 function voegToe(namen) {
@@ -140,7 +158,7 @@ function voegToe(namen) {
     if (!naam) continue;
     naam = zoekArtikel(naam)?.naam || hoofdletter(naam);
     const bestaand = opLijst(naam);
-    if (bestaand && !bestaand.af) { alGehad++; continue; }
+    if (bestaand && !bestaand.af) { delete bestaand.alles; alGehad++; continue; }
     if (bestaand) weerNodig(bestaand);
     else lijst.items.push({ id: nieuwId(), naam, af: false, t: Date.now() });
     erbij++;
@@ -176,7 +194,8 @@ function kies(naam) {
   render();
 }
 
-// Alles aan: elk artikel uit het sjabloon op de lijst (afgevinkte weer nodig). Alles uit: de lijst leeg.
+// Alles aan: elk artikel uit het sjabloon op de lijst (afgevinkte weer nodig), gemerkt met `alles`.
+// Alles uit haalt alleen die weer weg: wat je zelf had toegevoegd, blijft staan (een afgevinkt artikel gaat terug in de kar).
 const allesGekozen = () => aantalArtikelen() > 0
   && sjabloon.groepen.every((g) => g.artikelen.every((a) => { const i = opLijst(a); return i && !i.af; }));
 function kiesAlles() {
@@ -184,14 +203,134 @@ function kiesAlles() {
   let n = 0;
   for (const g of sjabloon.groepen) for (const naam of g.artikelen) {
     const item = opLijst(naam);
-    if (!item) lijst.items.push({ id: nieuwId(), naam, af: false, t: Date.now() });
-    else if (item.af) weerNodig(item);
+    if (!item) lijst.items.push({ id: nieuwId(), naam, af: false, t: Date.now(), alles: true });
+    else if (item.af) weerNodig(item).alles = "af";
     else continue;
     n++;
   }
   bewaarLijst();
   render();
   toast(`${n} artikelen op de lijst`, "Ongedaan maken", () => { lijst.items = voor; bewaarLijst(); render(); });
+}
+function allesUit() {
+  const voor = kloon(lijst.items);
+  const n = lijst.items.filter((i) => i.alles).length;
+  lijst.items = lijst.items.filter((i) => i.alles !== true);
+  for (const i of lijst.items) if (i.alles) { i.af = true; delete i.alles; }
+  bewaarLijst();
+  render();
+  toast(`${n} ${n === 1 ? "artikel" : "artikelen"} van ‘Alles aan’ weggehaald`, "Ongedaan maken", () => { lijst.items = voor; bewaarLijst(); render(); });
+}
+
+// ── Winkelvolgorde (Simpel) ────────────────────────────────────
+// Zet wat nog gehaald moet worden in de volgorde van het sjabloon. Staat een artikel er nog niet in, dan stelt de app
+// een groep voor: eerst op de artikelen in het sjabloon, dan op trefwoorden. Het eind van een samenstelling telt
+// het zwaarst ("Paprika chips" = chips, "Appelsap" = sap).
+function stelGroepVoor(naam) {
+  const s = sleutel(naam);
+  const vormen = [...new Set([s, s.replace(/(tjes|jes|en|s)$/, "")])].filter((v) => v.length >= 3);
+  const tref = new Map(Object.entries(TREFWOORDEN).map(([g, w]) => [sleutel(g), w.split(" ")]));
+  let beste = -1, score = 0;
+  const weeg = (gi, woord, extra) => {
+    if (woord.length < 3) return;
+    for (const v of vormen) {
+      const punten = v.endsWith(woord) || woord.endsWith(v) ? 300 + extra + woord.length
+        : v.includes(woord) ? 100 + extra + woord.length : 0;
+      if (punten > score) { score = punten; beste = gi; }
+    }
+  };
+  const glutenvrij = sjabloon.groepen.findIndex((g) => sleutel(g.naam) === "glutenvrij");
+  if (glutenvrij >= 0 && s.includes("glutenvrij")) return glutenvrij; // "Glutenvrije pasta" hoort bij Glutenvrij
+  sjabloon.groepen.forEach((g, gi) => {
+    for (const a of g.artikelen) weeg(gi, sleutel(a), 100);
+    for (const w of tref.get(sleutel(g.naam)) || []) weeg(gi, sleutel(w), 0);
+  });
+  return beste;
+}
+function winkelvolgorde() {
+  const los = lijst.items.filter((i) => !i.af && !zoekArtikel(i.naam));
+  if (!los.length || !sjabloon.groepen.length) return sorteer();
+  $("#bsGroepLijst").replaceChildren(...los.map((item) => {
+    const voorstel = stelGroepVoor(item.naam);
+    return el("label", { class: "bs-kandidaat", "data-naam": item.naam },
+      el("span", { class: "bs-kandidaat-tekst" }, el("strong", {}, item.naam), el("small", {}, voorstel < 0 ? "geen voorstel" : "voorstel")),
+      el("select", { class: "bs-groepselect", "aria-label": `Groep voor ${item.naam}` },
+        el("option", { value: "" }, "Geen groep"),
+        ...sjabloon.groepen.map((g, gi) => el("option", { value: String(gi), selected: gi === voorstel }, g.naam))));
+  }));
+  $("#dlgBsGroep").showModal();
+}
+function sorteer(sjabloonVoor = null) {
+  const voor = kloon(lijst.items);
+  const open = lijst.items.filter((i) => !i.af);
+  const af = lijst.items.filter((i) => i.af);
+  const plek = (i) => { const a = zoekArtikel(i.naam); return a ? [a.groep, a.plek] : [-1, 0]; };
+  lijst.items = [...open.map((i, n) => ({ i, n, p: plek(i) }))
+    .sort((a, b) => a.p[0] - b.p[0] || a.p[1] - b.p[1] || a.n - b.n).map((x) => x.i), ...af];
+  bewaarLijst();
+  render();
+  toast("Op winkelvolgorde gezet", "Ongedaan maken", () => {
+    lijst.items = voor;
+    bewaarLijst();
+    if (sjabloonVoor) { sjabloon = sjabloonVoor; bewaarSjabloon(); }
+    render();
+  });
+}
+
+// ── Slepen (Simpel) ────────────────────────────────────────────
+// ≡ vasthouden en slepen; de andere rijen schuiven mee. Bij de boven- of onderrand scrolt de lijst.
+function sleep(e) {
+  if (e.button > 0) return;
+  e.preventDefault();
+  const greep = e.currentTarget;
+  const li = greep.closest(".bs-rij");
+  const ul = li.parentElement;
+  const scroller = $("#bsLijst");
+  const rijen = [...ul.children];
+  const van = rijen.indexOf(li);
+  const vakken = rijen.map((r) => r.getBoundingClientRect());
+  const h = vakken[van].height;
+  const startY = e.clientY, startScroll = scroller.scrollTop;
+  let y = e.clientY, naar = van, frame = 0;
+  greep.setPointerCapture?.(e.pointerId);
+  li.classList.add("sleept");
+  ul.classList.add("sleepbezig");
+  const bijwerken = () => {
+    const dy = y - startY + scroller.scrollTop - startScroll;
+    li.style.transform = `translateY(${dy}px)`;
+    const midden = vakken[van].top + h / 2 + dy;
+    naar = rijen.filter((r, i) => i !== van && vakken[i].top + vakken[i].height / 2 < midden).length;
+    rijen.forEach((r, i) => {
+      if (i === van) return;
+      const schuif = van < naar && i > van && i <= naar ? -h : naar < van && i >= naar && i < van ? h : 0;
+      r.style.transform = schuif ? `translateY(${schuif}px)` : "";
+    });
+  };
+  const lus = () => {
+    const vak = scroller.getBoundingClientRect();
+    const v = y < vak.top + 50 ? -Math.ceil((vak.top + 50 - y) / 5) : y > vak.bottom - 50 ? Math.ceil((y - vak.bottom + 50) / 5) : 0;
+    if (v) { const oud = scroller.scrollTop; scroller.scrollTop += v; if (scroller.scrollTop !== oud) bijwerken(); }
+    frame = requestAnimationFrame(lus);
+  };
+  frame = requestAnimationFrame(lus);
+  const beweeg = (ev) => { y = ev.clientY; bijwerken(); };
+  const klaar = () => {
+    cancelAnimationFrame(frame);
+    greep.removeEventListener("pointermove", beweeg);
+    greep.removeEventListener("pointerup", klaar);
+    greep.removeEventListener("pointercancel", klaar);
+    if (naar !== van) {
+      const open = lijst.items.filter((i) => !i.af);
+      const af = lijst.items.filter((i) => i.af);
+      open.splice(naar, 0, ...open.splice(van, 1));
+      lijst.items = [...open, ...af];
+      bewaarLijst();
+    }
+    render();
+  };
+  greep.addEventListener("pointermove", beweeg);
+  greep.addEventListener("pointerup", klaar);
+  greep.addEventListener("pointercancel", klaar);
 }
 
 // ── Sjabloon wijzigen ──────────────────────────────────────────
@@ -362,7 +501,13 @@ function renderOpties() {
       el("button", { type: "button", class: "knop accent", onclick: () => { bewerken = false; render(); } }, "Klaar"));
     return;
   }
-  balk.hidden = lijst.weergave === "simpel";
+  if (lijst.weergave === "simpel") {
+    balk.hidden = lijst.items.filter((i) => !i.af).length < 2;
+    balk.replaceChildren(el("span", { class: "uitleg" }, "Sleep ≡ om te schuiven"), el("span", { class: "ruimte" }),
+      el("button", { type: "button", class: "link", onclick: winkelvolgorde }, "Op winkelvolgorde"));
+    return;
+  }
+  balk.hidden = false;
   const schakel = el("input", {
     type: "checkbox", role: "switch", checked: lijst.kiezen,
     onchange: (e) => { lijst.kiezen = e.target.checked; bewaarLijst(); render(); $("#bsLijst").scrollTop = 0; },
@@ -370,9 +515,9 @@ function renderOpties() {
   balk.replaceChildren(
     el("label", { class: "schakel" }, schakel, "Sjabloon tonen"), el("span", { class: "ruimte" }),
     ...(lijst.kiezen ? [
-      allesGekozen()
-        ? el("button", { type: "button", class: "link", onclick: () => haalWeg(() => true, "Alles van de lijst gehaald") }, "Alles uit")
-        : el("button", { type: "button", class: "link", onclick: kiesAlles, disabled: !aantalArtikelen() }, "Alles aan"),
+      lijst.items.some((i) => i.alles)
+        ? el("button", { type: "button", class: "link", onclick: allesUit }, "Alles uit")
+        : el("button", { type: "button", class: "link", onclick: kiesAlles, disabled: !aantalArtikelen() || allesGekozen() }, "Alles aan"),
       el("button", { type: "button", class: "link", onclick: () => { bewerken = true; render(); $("#bsLijst").scrollTop = 0; } }, "Bewerken"),
     ] : []));
 }
@@ -396,7 +541,7 @@ function renderVoet() {
 
 const leeg = (...inhoud) => el("div", { class: "leeg" }, ...inhoud);
 
-function rij(item, { groepKiezer = false } = {}) {
+function rij(item, { groepKiezer = false, greep = false } = {}) {
   return el("li", { class: "bs-rij" + (item.af ? " af" : "") },
     el("button", { type: "button", class: "bs-vink", "aria-pressed": String(item.af), onclick: () => vink(item.id) },
       el("span", { class: "bs-bol", "aria-hidden": "true" }), el("span", { class: "bs-naam" }, item.naam)),
@@ -404,7 +549,10 @@ function rij(item, { groepKiezer = false } = {}) {
     el("button", {
       type: "button", class: "knop bs-weg", title: "Van de lijst halen", "aria-label": `${item.naam} van de lijst halen`,
       onclick: () => haalWeg((i) => i.id === item.id, `${item.naam} weggehaald`),
-    }, "✕"));
+    }, "✕"),
+    ...(greep ? [el("button", {
+      type: "button", class: "knop bs-greep", title: "Sleep om te verplaatsen", "aria-label": `${item.naam} verslepen`, onpointerdown: sleep,
+    }, "≡")] : []));
 }
 // Los artikel: kies een groep (gewone keuzelijst, op iOS het draaiwiel) en het staat voortaan in het sjabloon.
 function groepKeuze(item) {
@@ -420,44 +568,60 @@ function simpeleLijst() {
   const open = lijst.items.filter((i) => !i.af);
   const af = lijst.items.filter((i) => i.af);
   return [
-    ...(open.length ? [el("ul", { class: "bs-rijen" }, ...open.map((i) => rij(i)))] : []),
-    ...(af.length ? [el("div", { class: "bs-groepkop" }, el("span", {}, "In de kar"), el("span", { class: "bs-aantal" }, String(af.length))),
-      el("ul", { class: "bs-rijen" }, ...af.map((i) => rij(i)))] : []),
+    ...(open.length ? [el("ul", { class: "bs-rijen" }, ...open.map((i) => rij(i, { greep: open.length > 1 })))] : []),
+    ...(af.length ? [karKop(af.length), el("ul", { class: "bs-rijen" }, ...af.map((i) => rij(i)))] : []),
   ];
 }
 
-// Winkelen: per groep in winkelvolgorde, alleen wat op de lijst staat. Een groep die klaar is, klapt dicht.
-// Losse artikelen (niet in het sjabloon) staan bovenaan, zodat je ze niet vergeet.
+// Winkelen: per groep in winkelvolgorde, alleen wat nog gehaald moet worden. Losse artikelen (niet in het sjabloon)
+// staan bovenaan, zodat je ze niet vergeet. Afgevinkt gaat naar "In de kar" onderaan, ook per groep.
 function winkelLijst() {
   if (!lijst.items.length) return [leeg("Nog niets op de lijst.", el("br"), "Zet ‘Sjabloon tonen’ aan om artikelen te kiezen, of typ hierboven.")];
-  const perGroep = sjabloon.groepen.map(() => []);
+  const open = lijst.items.filter((i) => !i.af);
+  const af = lijst.items.filter((i) => i.af);
+  return [
+    ...perGroep(open, { groepKiezer: true }),
+    ...(af.length ? [karKop(af.length), ...perGroep(af, { kar: true })] : []),
+  ];
+}
+function perGroep(items, { groepKiezer = false, kar = false } = {}) {
+  const groepen = sjabloon.groepen.map(() => []);
   const los = [];
-  for (const item of lijst.items) {
+  for (const item of items) {
     const a = zoekArtikel(item.naam);
-    if (a) perGroep[a.groep].push({ item, plek: a.plek });
+    if (a) groepen[a.groep].push({ item, plek: a.plek });
     else los.push(item);
   }
   return [
-    ...(los.length ? [groepBlok("Nog zonder groep", los, { groepKiezer: true })] : []),
-    ...sjabloon.groepen.flatMap((g, gi) => perGroep[gi].length
-      ? [groepBlok(g.naam, perGroep[gi].sort((a, b) => a.plek - b.plek).map((x) => x.item))] : []),
+    ...(los.length ? [groepBlok("Nog zonder groep", los, { groepKiezer, kar })] : []),
+    ...sjabloon.groepen.flatMap((g, gi) => groepen[gi].length
+      ? [groepBlok(g.naam, groepen[gi].sort((x, y) => x.plek - y.plek).map((x) => x.item), { kar })] : []),
   ];
 }
-function groepBlok(naam, items, opties) {
-  const te = items.filter((i) => !i.af).length;
-  const klaar = !te;
-  const dicht = klaar && !uitgeklapt.has(naam);
-  const inhoud = [el("span", {}, naam), el("span", { class: "bs-aantal" }, klaar ? "✓" : String(te))];
-  const kop = klaar
-    ? el("button", {
-      type: "button", class: "bs-groepkop klaar", "aria-expanded": String(!dicht),
-      onclick: () => { if (dicht) uitgeklapt.add(naam); else uitgeklapt.delete(naam); render(); },
-    }, ...inhoud)
-    : el("div", { class: "bs-groepkop" }, ...inhoud);
-  return el("section", { class: "bs-groep" }, kop, ...(dicht ? [] : [el("ul", { class: "bs-rijen" }, ...items.map((i) => rij(i, opties)))]));
+function karKop(aantal) {
+  return el("div", { class: "bs-karkop" }, el("span", {}, "In de kar"), el("span", { class: "bs-aantal" }, String(aantal)));
+}
+function groepBlok(naam, items, { groepKiezer = false, kar = false } = {}) {
+  return el("section", { class: "bs-groep" + (kar ? " kar" : "") },
+    el("div", { class: "bs-groepkop" }, el("span", {}, naam), el("span", { class: "bs-aantal" }, String(items.length))),
+    el("ul", { class: "bs-rijen" }, ...items.map((i) => rij(i, { groepKiezer }))));
 }
 
 // Kiezen: het hele sjabloon als knopjes; oranje = op de lijst.
+// Los artikel in "Sjabloon tonen": tik = groep kiezen (of van de lijst halen), niet meteen weghalen.
+function losChip(item) {
+  return el("label", { class: "bs-chip bs-loschip " + (item.af ? "af" : "gekozen"), title: "Groep kiezen" },
+    item.naam, el("span", { class: "bs-pijl", "aria-hidden": "true" }, "▾"),
+    el("select", {
+      "aria-label": `Groep voor ${item.naam}`,
+      onchange: (e) => {
+        const v = e.target.value;
+        if (v === "weg") haalWeg((i) => i.id === item.id, `${item.naam} weggehaald`);
+        else if (v !== "") inSjabloon(item, Number(v));
+      },
+    }, el("option", { value: "" }, "Groep kiezen…"), ...sjabloon.groepen.map((g, gi) => el("option", { value: String(gi) }, g.naam)),
+      el("option", { value: "weg" }, "Van de lijst halen")));
+}
 function kiesLijst() {
   const los = lijst.items.filter((i) => !zoekArtikel(i.naam));
   const chip = (naam) => {
@@ -474,7 +638,9 @@ function kiesLijst() {
       el("div", { class: "bs-chips" }, ...namen.map(chip)));
   };
   const blokken = [
-    ...(los.length ? [blok("Nog zonder groep", los.map((i) => i.naam))] : []),
+    ...(los.length ? [el("section", { class: "bs-groep" },
+      el("div", { class: "bs-groepkop" }, el("span", {}, "Nog zonder groep"), el("span", { class: "bs-aantal" }, String(los.filter((i) => !i.af).length || ""))),
+      el("div", { class: "bs-chips" }, ...los.map(losChip)))] : []),
     ...sjabloon.groepen.filter((g) => g.artikelen.length).map((g) => blok(g.naam, g.artikelen)),
   ];
   if (!aantalArtikelen()) {
@@ -558,7 +724,6 @@ export function openBoodschappen() {
   $("#btnBoodschappen").setAttribute("aria-pressed", "true");
   $(".bar .titel").textContent = "Boodschappen";
   bewerken = false;
-  uitgeklapt.clear();
   lijst.open = true;
   lijst.gezien = Date.now();
   bewaarLijst();
@@ -867,6 +1032,20 @@ export function startBoodschappen(opties) {
   });
   $("#frmBsImport").addEventListener("submit", (e) => {
     if (e.submitter?.value === "ok") voegImportToe();
+  });
+  // Winkelvolgorde: gekozen groepen in het sjabloon zetten, dan sorteren (samen terug te draaien).
+  $("#frmBsGroep").addEventListener("submit", (e) => {
+    if (e.submitter?.value !== "ok") return;
+    const voor = kloon(sjabloon);
+    let n = 0;
+    for (const r of document.querySelectorAll("#bsGroepLijst .bs-kandidaat")) {
+      const v = r.querySelector("select").value;
+      if (v === "" || zoekArtikel(r.dataset.naam)) continue;
+      zetInGroep(Number(v), r.dataset.naam);
+      n++;
+    }
+    if (n) bewaarSjabloon();
+    sorteer(n ? voor : null);
   });
   $("#btnSjabloonPlak").addEventListener("click", plakSjabloon);
   $("#btnSjabloonKopieer").addEventListener("click", async () => {

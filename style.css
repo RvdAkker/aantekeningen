@@ -379,13 +379,18 @@ body.boodschappen-open .toast { transform: translate(-50%, calc(-100% - 64px - v
 .knoppen.midden { justify-content: center; margin-top: 16px; }
 .bs-groep { margin-top: 6px; }
 .bs-groepkop {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin: 0; padding: 12px 4px 6px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin: 0; padding: 10px 4px 4px;
   border: 0; background: none; color: var(--zacht); font: inherit; font-size: 13px; font-weight: 600;
   text-transform: uppercase; letter-spacing: .06em; text-align: left;
 }
-button.bs-groepkop { cursor: pointer; }
-.bs-groepkop.klaar { opacity: .65; }
-.bs-groepkop.klaar .bs-aantal { color: var(--accent); }
+/* "In de kar": wat is afgevinkt, onderaan (in Uitgebreid per groep) */
+.bs-karkop {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 20px 0 0; padding: 10px 4px 0;
+  border-top: 2px solid var(--lijn); color: var(--accent); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+}
+.bs-karkop + .bs-rijen { margin-top: 6px; }
+.bs-groep.kar .bs-groepkop { padding-top: 8px; font-size: 12px; }
+#bsOpties .uitleg { font-size: 13px; color: var(--zacht); }
 .bs-aantal { font-variant-numeric: tabular-nums; }
 .bs-rijen { list-style: none; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--lijn); border-radius: 12px; background: var(--vlak); }
 .bs-rijen + .bs-groepkop { margin-top: 8px; }
@@ -393,21 +398,29 @@ button.bs-groepkop { cursor: pointer; }
 .bs-rij:first-child { border-top: 0; }
 /* Hele rij = afvinken; groot tikdoel voor in de winkel */
 .bs-vink {
-  flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 10px 6px 10px 14px;
-  border: 0; background: none; color: inherit; font: inherit; font-size: 18px; line-height: 1.3; text-align: left;
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 6px 6px 12px;
+  border: 0; background: none; color: inherit; font: inherit; font-size: 17px; line-height: 1.25; text-align: left;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .bs-vink:active { background: var(--kies); }
-.bs-bol { position: relative; flex: none; width: 26px; height: 26px; border: 2px solid var(--accent); border-radius: 50%; }
+.bs-bol { position: relative; flex: none; width: 22px; height: 22px; border: 2px solid var(--accent); border-radius: 50%; }
 .bs-rij.af .bs-bol { background: var(--accent); }
 .bs-rij.af .bs-bol::after {
-  content: ""; position: absolute; left: 6px; top: 6.5px; width: 10px; height: 5px;
-  border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg);
+  content: ""; position: absolute; left: 5px; top: 5px; width: 8px; height: 4px;
+  border: solid #fff; border-width: 0 0 2px 2px; transform: rotate(-45deg);
 }
 .bs-naam { min-width: 0; overflow-wrap: anywhere; }
 .bs-rij.af .bs-naam { color: var(--zacht); text-decoration: line-through; }
-.bs-weg { flex: none; min-width: 48px; min-height: 54px; border-radius: 0; color: var(--zacht); font-size: 16px; }
+.bs-weg { flex: none; min-width: 44px; min-height: 44px; border-radius: 0; color: var(--zacht); font-size: 16px; }
 .bs-weg:hover { color: var(--gevaar); }
+/* Simpel: ≡ vasthouden en slepen */
+.bs-greep {
+  flex: none; min-width: 40px; min-height: 44px; border-radius: 0; color: var(--zacht); font-size: 22px; cursor: grab;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.bs-rijen.sleepbezig .bs-rij:not(.sleept) { transition: transform .15s ease; }
+.bs-rij.sleept { position: relative; z-index: 2; background: var(--vlak); box-shadow: 0 6px 18px rgb(0 0 0 / .2); }
+.bs-rij.sleept .bs-greep { cursor: grabbing; color: var(--accent); }
 /* Los artikel: groep kiezen (onzichtbare keuzelijst over het knopje, op iOS het draaiwiel) */
 .bs-groepkies {
   position: relative; flex: none; display: inline-flex; align-items: center; min-height: 34px; padding: 0 10px;
@@ -417,13 +430,21 @@ button.bs-groepkop { cursor: pointer; }
 /* Sjabloon tonen: alle artikelen als knopjes; oranje = op de lijst */
 .bs-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .bs-chip {
-  min-height: 44px; padding: 8px 14px; border: 1px solid var(--lijn); border-radius: 22px; background: var(--vlak);
+  min-height: 38px; padding: 6px 12px; border: 1px solid var(--lijn); border-radius: 19px; background: var(--vlak);
   color: var(--tekst); font: inherit; font-size: 16px; line-height: 1.25; text-align: left; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .bs-chip:hover { border-color: var(--accent); }
 .bs-chip.gekozen { border-color: var(--accent); background: var(--accent); color: var(--accent-tekst); font-weight: 600; }
 .bs-chip.af { border-color: var(--accent); background: var(--kies); color: var(--zacht); text-decoration: line-through; }
+/* Los artikel in Sjabloon tonen: tik = groep kiezen (onzichtbare keuzelijst over het knopje) */
+.bs-loschip { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.bs-loschip select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.bs-pijl { font-size: 12px; }
+dialog .bs-groepselect {
+  flex: none; max-width: 52%; height: 36px; padding: 0 8px; border: 1px solid var(--lijn); border-radius: 8px;
+  background: var(--vlak); color: var(--tekst); font: inherit; font-size: 16px;
+}
 /* Sjabloon bewerken: dezelfde rijen als de volgorde van de boeken, met een tekstveld */
 .bs-bewerk { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
 .bs-bewerk:first-child { margin-top: 8px; }

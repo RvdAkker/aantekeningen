@@ -393,7 +393,7 @@ function naarBoodschappen() {
   wissel(huidigId);
   if (smal()) sluitPanelen();
   toast(erbij ? `🛒 ${erbij} ${erbij === 1 ? "artikel" : "artikelen"} op de lijst` : "🛒 Stond al op de lijst",
-    "Ongedaan maken", () => { herstel(); terugzetten(id); });
+    "Ongedaan maken", () => { herstel(); terugzetten(id); }, 4000);
 }
 function verstuur(n, uri, melding) {
   const id = n.id;
@@ -727,7 +727,7 @@ function pasWeergaveToe() {
 }
 
 let toastTimer = null;
-function toast(tekst, knop = "", bijKlik = null) {
+function toast(tekst, knop = "", bijKlik = null, duur = knop ? 7000 : 3000) {
   const t = $("#toast");
   t.querySelector("span").textContent = tekst;
   const b = t.querySelector("button");
@@ -735,7 +735,7 @@ function toast(tekst, knop = "", bijKlik = null) {
   b.onclick = () => { t.hidden = true; bijKlik?.(); };
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, knop ? 7000 : 3000);
+  toastTimer = setTimeout(() => { t.hidden = true; }, duur);
 }
 
 // ── Instellingen ───────────────────────────────────────────────
@@ -1026,7 +1026,7 @@ bewaar();
 renderActies();
 pasWeergaveToe();
 startBoodschappen({
-  toast,
+  toast: (tekst, knop, bijKlik) => toast(tekst, knop, bijKlik, knop ? 4000 : 2000), // korter dan elders
   bijOpenen: () => { if (smal()) sluitPanelen(); },
   bijSluiten: () => cursorInNotitie(),
 });
