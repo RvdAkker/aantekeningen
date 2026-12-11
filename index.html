@@ -60,7 +60,7 @@
       <button type="button" data-weergave="uitgebreid" role="tab">Uitgebreid</button>
     </div>
     <form id="bsInvoer" class="bs-invoer" autocomplete="off">
-      <input id="bsNieuw" type="text" list="bsSuggesties" placeholder="Artikel toevoegen" aria-label="Artikel toevoegen" enterkeyhint="done" autocapitalize="sentences">
+      <input id="bsNieuw" type="text" placeholder="Artikel toevoegen" aria-label="Artikel toevoegen" enterkeyhint="done" autocapitalize="sentences">
       <button type="button" id="bsPlak" class="knop" title="Plakken, bijv. uit WhatsApp" aria-label="Plakken, bijv. uit WhatsApp">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM9 5H6v15.5h12V5h-3M9 11h6M9 15h4"/></svg>
       </button>
@@ -69,7 +69,7 @@
       </button>
       <input id="bsFotoBestand" type="file" accept="image/*" hidden>
     </form>
-    <datalist id="bsSuggesties"></datalist>
+    <div id="bsVoorstel" class="bs-voorstel" role="group" aria-label="Voorstellen uit het sjabloon" hidden></div>
     <div id="bsOpties" class="bs-opties" hidden></div>
   </div>
   <div id="bsLijst" class="bs-lijst"></div>

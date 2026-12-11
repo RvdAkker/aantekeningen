@@ -125,8 +125,6 @@ function indexeer() {
     if (!index.has(sleutel(naam))) index.set(sleutel(naam), info);
     if (!woordindex.has(woordsleutel(naam))) woordindex.set(woordsleutel(naam), info);
   }));
-  const dl = $("#bsSuggesties");
-  if (dl) dl.replaceChildren(...[...index.values()].map((a) => el("option", { value: a.naam })));
 }
 const zoekArtikel = (naam) => index.get(sleutel(naam)) || woordindex.get(woordsleutel(naam)) || null;
 // In een zin ("kunnen jullie aan de bananen denken"): het langste artikel waarvan alle woorden erin staan.
@@ -220,6 +218,40 @@ function allesUit() {
   bewaarLijst();
   render();
   toast(`${n} ${n === 1 ? "artikel" : "artikelen"} van ‘Alles aan’ weggehaald`, "Ongedaan maken", () => { lijst.items = voor; bewaarLijst(); render(); });
+}
+
+// ── Invoerveld ─────────────────────────────────────────────────
+function voegToeVanInvoer(ruw) {
+  const naam = schoon(ruw);
+  if (!naam) return;
+  const { erbij } = voegToe([naam]);
+  if (!erbij) toast(`${zoekArtikel(naam)?.naam || hoofdletter(naam)} staat al op de lijst`);
+  $("#bsNieuw").value = "";
+  toonVoorstel();
+  const lijstvak = $("#bsLijst");
+  if (lijst.weergave === "simpel") lijstvak.scrollTop = lijstvak.scrollHeight;
+}
+// Voorstellen onder het veld terwijl je typt: artikelen uit het sjabloon (eerst wat ermee begint, dan een woord
+// dat ermee begint), niet wat al op de lijst staat. Tik = meteen op de lijst. Bewust geen <datalist>: daarmee
+// deed Enter op de iPhone niets en vulde een voorstel alleen het veld.
+function toonVoorstel() {
+  const vak = $("#bsVoorstel");
+  const s = sleutel($("#bsNieuw").value);
+  const begin = [], woord = [];
+  if (s) for (const a of index.values()) {
+    const item = opLijst(a.naam);
+    if (item && !item.af) continue;
+    if (sleutel(a.naam).startsWith(s)) begin.push(a.naam);
+    else if (a.naam.split(/[\s-]+/).some((w) => sleutel(w).startsWith(s))) woord.push(a.naam);
+  }
+  const namen = [...begin.sort(nl), ...woord.sort(nl)].slice(0, 8);
+  vak.hidden = !namen.length;
+  vak.replaceChildren(...namen.map((naam) => el("button", {
+    type: "button", class: "bs-chip",
+    onmousedown: (e) => e.preventDefault(), // de focus (en het toetsenbord) blijft in het veld
+    onclick: () => voegToeVanInvoer(naam),
+  }, naam)));
+  vak.scrollLeft = 0;
 }
 
 // ── Winkelvolgorde (Simpel) ────────────────────────────────────
@@ -472,6 +504,7 @@ function render() {
     b.setAttribute("aria-selected", String(actief));
   });
   $("#bsInvoer").hidden = bewerken;
+  if (bewerken) $("#bsVoorstel").hidden = true;
   renderOpties();
   const inhoud = bewerken ? bewerkLijst()
     : lijst.weergave === "simpel" ? simpeleLijst()
@@ -1002,15 +1035,15 @@ export function startBoodschappen(opties) {
   }));
   $("#bsInvoer").addEventListener("submit", (e) => {
     e.preventDefault();
-    const veld = $("#bsNieuw");
-    const naam = schoon(veld.value);
-    if (!naam) return;
-    const { erbij } = voegToe([naam]);
-    if (!erbij) toast(`${zoekArtikel(naam)?.naam || hoofdletter(naam)} staat al op de lijst`);
-    veld.value = "";
-    const lijstvak = $("#bsLijst");
-    if (lijst.weergave === "simpel") lijstvak.scrollTop = lijstvak.scrollHeight;
+    voegToeVanInvoer($("#bsNieuw").value);
   });
+  // Enter of het blauwe vinkje: zelf afhandelen, de iPhone verstuurt het formulier niet altijd.
+  $("#bsNieuw").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    voegToeVanInvoer(e.target.value);
+  });
+  $("#bsNieuw").addEventListener("input", toonVoorstel);
   $("#bsPlak").addEventListener("click", plakUitKlembord);
   $("#bsFoto").addEventListener("click", () => $("#bsFotoBestand").click());
   $("#bsFotoBestand").addEventListener("change", (e) => {

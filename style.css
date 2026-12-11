@@ -353,6 +353,10 @@ body.boodschappen-open .toast { transform: translate(-50%, calc(-100% - 64px - v
 }
 .bs-invoer input[type="text"]:focus { outline: none; border-color: var(--accent); }
 .bs-invoer .knop { flex: none; width: 44px; min-width: 44px; height: 44px; padding: 0; border: 1.5px solid var(--accent); }
+/* Voorstellen onder het invoerveld (schuift horizontaal) */
+.bs-voorstel { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.bs-voorstel::-webkit-scrollbar { display: none; }
+.bs-voorstel .bs-chip { flex: none; min-height: 36px; padding: 5px 12px; font-size: 15px; white-space: nowrap; }
 .bs-opties { display: flex; align-items: center; gap: 14px; min-height: 34px; font-size: 15px; }
 .bs-opties .link { padding: 6px 2px; }
 .bs-opties .knop.accent { min-height: 34px; padding: 0 16px; }
