@@ -26,7 +26,6 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
     <span id="teller" class="teller">0</span>
   </button>
-  <button id="btnThema" class="thema" title="Wissel tussen licht en donker" aria-label="Wissel tussen licht en donker">🌙</button>
   <button id="btnBoodschappen" class="knop" title="Boodschappenlijst" aria-label="Boodschappenlijst" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4h2.3l2.3 10.6a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2L20.8 8H6"/><circle cx="9.5" cy="19.6" r="1.4"/><circle cx="17" cy="19.6" r="1.4"/></svg>
     <span id="bsTeller" class="bs-badge" aria-hidden="true" hidden></span>
@@ -93,7 +92,10 @@
 <aside id="paneelActies" class="paneel" aria-label="Acties">
   <div class="paneelkop">
     <strong id="paneelTitel">Doorzetten naar Obsidian</strong>
-    <button class="knop sluit" data-sluit aria-label="Sluiten">✕</button>
+    <span class="kopknoppen">
+      <button id="btnThema" class="thema" title="Wissel tussen licht en donker" aria-label="Wissel tussen licht en donker">🌙</button>
+      <button class="knop sluit" data-sluit aria-label="Sluiten">✕</button>
+    </span>
   </div>
   <div id="acties" class="acties"></div>
   <div id="leeslijst" class="acties" hidden></div>
@@ -163,7 +165,7 @@
 <dialog id="dlgSjabloon">
   <form method="dialog" id="frmSjabloon">
     <h2>Sjabloon als tekst</h2>
-    <p class="hint">Per groep een kopje (<code>## Groente en fruit</code>), daaronder elk artikel op een eigen regel (<code>- Appels</code>). De volgorde van de groepen is de volgorde in de winkel.</p>
+    <p class="hint">Per groep een kopje (<code>## Groente en fruit</code>), daaronder elk artikel op een eigen regel (<code>- Appels</code>). De volgorde van de groepen is de volgorde in de winkel. Onder <code>## Nooit voorstellen</code> staan namen en woorden die nooit voorgesteld worden bij plakken of een foto.</p>
     <textarea id="bsSjabloonTekst" rows="16" spellcheck="false" autocapitalize="off" aria-label="Sjabloon"></textarea>
     <p id="bsSjabloonFout" class="fout" role="alert"></p>
     <div class="knoppen">

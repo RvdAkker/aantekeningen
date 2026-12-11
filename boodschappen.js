@@ -8,6 +8,7 @@ const SLEUTEL = {
   lijst: "klad.boodschappen", // { weergave, kiezen, open, gezien, items: [{ id, naam, af, t }] }
   sjabloon: "klad.boodschappensjabloon", // { groepen: [{ naam, artikelen: [naam] }] }
   ruis: "klad.boodschappenruis", // sleutels van wat je bij toevoegen uitvinkte (namen uit de app-groep e.d.)
+  negeer: "klad.boodschappennegeer", // namen en woorden die nooit in de voorstellen komen (Bewerken › Nooit voorstellen)
 };
 const STANDAARD_GROEPEN = [
   "Groente en fruit", "Vlees en vleeswaren", "Brood", "Zuivel", "Pasta en sauzen", "Glutenvrij", "Verzorging",
@@ -62,6 +63,12 @@ let bewerken = false; // sjabloon bewerken (niet bewaard)
 const uitgeklapt = new Set(); // groepen die klaar zijn, maar toch open (niet bewaard)
 
 const bewaarLijst = () => schrijf(SLEUTEL.lijst, lijst);
+// Nooit voorstellen (bij plakken of een foto): namen uit de app-groep e.d. Lokaal, niet in de code (openbare repo).
+const leesNegeer = () => { const n = lees(SLEUTEL.negeer); return Array.isArray(n) ? n.filter((x) => typeof x === "string" && x.trim()) : []; };
+function zetNegeer(woorden) {
+  const gezien = new Set();
+  schrijf(SLEUTEL.negeer, woorden.map(schoon).filter((w) => w && !gezien.has(sleutel(w)) && gezien.add(sleutel(w))));
+}
 function bewaarSjabloon() {
   schrijf(SLEUTEL.sjabloon, sjabloon);
   indexeer();
@@ -169,6 +176,24 @@ function kies(naam) {
   render();
 }
 
+// Alles aan: elk artikel uit het sjabloon op de lijst (afgevinkte weer nodig). Alles uit: de lijst leeg.
+const allesGekozen = () => aantalArtikelen() > 0
+  && sjabloon.groepen.every((g) => g.artikelen.every((a) => { const i = opLijst(a); return i && !i.af; }));
+function kiesAlles() {
+  const voor = kloon(lijst.items);
+  let n = 0;
+  for (const g of sjabloon.groepen) for (const naam of g.artikelen) {
+    const item = opLijst(naam);
+    if (!item) lijst.items.push({ id: nieuwId(), naam, af: false, t: Date.now() });
+    else if (item.af) weerNodig(item);
+    else continue;
+    n++;
+  }
+  bewaarLijst();
+  render();
+  toast(`${n} artikelen op de lijst`, "Ongedaan maken", () => { lijst.items = voor; bewaarLijst(); render(); });
+}
+
 // ── Sjabloon wijzigen ──────────────────────────────────────────
 // Elke wijziging die iets weghaalt, kan terug ("Ongedaan maken").
 function wijzigSjabloon(wijziging, melding = "") {
@@ -256,23 +281,31 @@ function focusOp(sleutelwaarde) {
 }
 
 // ── Sjabloon als tekst (## Groep / - Artikel) ──────────────────
+const NOOIT = "Nooit voorstellen";
 function alsTekst() {
-  return sjabloon.groepen.map((g) => [`## ${g.naam}`, ...g.artikelen.map((a) => `- ${a}`)].join("\n")).join("\n\n") + "\n";
+  const blokken = sjabloon.groepen.map((g) => [`## ${g.naam}`, ...g.artikelen.map((a) => `- ${a}`)].join("\n"));
+  const negeer = leesNegeer();
+  if (negeer.length) blokken.push([`## ${NOOIT}`, ...negeer.map((w) => `- ${w}`)].join("\n"));
+  return blokken.join("\n\n") + "\n";
 }
 // Kopjes (#, ## …) zijn groepen; regels met -, *, • of [ ] zijn artikelen. Staan er nergens zulke tekens,
 // dan is elke gewone regel een artikel. "(17)" achter een kopje (aantal) valt weg. Groepen zonder artikelen
 // vallen weg als er ook groepen met artikelen zijn (zo telt een titel bovenaan niet mee).
+// Het kopje "Nooit voorstellen" is geen groep maar de lijst met namen en woorden die nooit voorgesteld worden.
+// Geeft { groepen, negeer } (negeer = null als dat kopje er niet in staat).
 function leesTekst(tekst) {
   const regels = tekst.replace(/\r\n?/g, "\n").split("\n");
   const metTeken = regels.some((r) => /^\s*(?:[-*+•]|\[[ xX]?\])\s+\S/.test(r));
   const groepen = [];
   let groep = null;
+  let negeer = null;
   for (const r of regels) {
     const kop = r.match(/^\s*#{1,6}\s+(.*)$/);
     if (kop) {
       const naam = schoon(kop[1].replace(/\s*\(\d+\)\s*$/, ""));
       groep = naam ? { naam, artikelen: [] } : null;
-      if (groep) groepen.push(groep);
+      if (groep && sleutel(naam) === sleutel(NOOIT)) negeer = groep;
+      else if (groep) groepen.push(groep);
       continue;
     }
     const item = r.match(/^\s*(?:[-*+•]\s+)?(?:\[[ xX]?\]\s+)?(.*)$/);
@@ -283,7 +316,10 @@ function leesTekst(tekst) {
     if (!groep) { groep = { naam: "Overig", artikelen: [] }; groepen.push(groep); }
     if (!groep.artikelen.some((a) => sleutel(a) === sleutel(naam))) groep.artikelen.push(naam);
   }
-  return groepen.some((g) => g.artikelen.length) ? groepen.filter((g) => g.artikelen.length) : groepen;
+  return {
+    groepen: groepen.some((g) => g.artikelen.length) ? groepen.filter((g) => g.artikelen.length) : groepen,
+    negeer: negeer ? negeer.artikelen : null,
+  };
 }
 
 // ── Weergave ───────────────────────────────────────────────────
@@ -333,7 +369,12 @@ function renderOpties() {
   });
   balk.replaceChildren(
     el("label", { class: "schakel" }, schakel, "Sjabloon tonen"), el("span", { class: "ruimte" }),
-    ...(lijst.kiezen ? [el("button", { type: "button", class: "link", onclick: () => { bewerken = true; render(); $("#bsLijst").scrollTop = 0; } }, "Bewerken")] : []));
+    ...(lijst.kiezen ? [
+      allesGekozen()
+        ? el("button", { type: "button", class: "link", onclick: () => haalWeg(() => true, "Alles van de lijst gehaald") }, "Alles uit")
+        : el("button", { type: "button", class: "link", onclick: kiesAlles, disabled: !aantalArtikelen() }, "Alles aan"),
+      el("button", { type: "button", class: "link", onclick: () => { bewerken = true; render(); $("#bsLijst").scrollTop = 0; } }, "Bewerken"),
+    ] : []));
 }
 
 function renderVoet() {
@@ -471,6 +512,17 @@ function bewerkLijst() {
       wijzigSjabloon(() => groepen.push({ naam: n, artikelen: [] }));
       return true;
     })),
+    el("section", { class: "bs-groep bs-bewerk" },
+      el("div", { class: "bs-groepkop" }, el("span", {}, NOOIT)),
+      el("p", { class: "uitleg" }, "Namen en woorden die nooit in de voorstellen komen als je plakt of een foto kiest, bijv. de namen in de app-groep."),
+      ...leesNegeer().map((w) => el("div", { class: "sorteerrij" }, el("span", { class: "tekst" }, w),
+        weg(w, () => { zetNegeer(leesNegeer().filter((x) => x !== w)); render(); }))),
+      plusVeld("+ Naam of woord", "negeer", (w) => {
+        if (!schoon(w)) return false;
+        zetNegeer([...leesNegeer(), w]);
+        render();
+        return true;
+      })),
   ];
 }
 // Enter in een naamveld = klaar (bewaart via "change").
@@ -488,6 +540,14 @@ function plusVeld(label, id, bijToevoegen) {
       document.querySelector(`#bsLijst [data-plus="${id}"]`)?.focus();
     },
   }, invoer);
+}
+
+// Notitie (snelmenu 🛒) op de lijst: elke regel een artikel (komma's splitsen ook), zonder voorbeeld.
+// herstel() zet de lijst terug zoals hij was (voor "Ongedaan maken").
+export function zetOpBoodschappenlijst(tekst) {
+  const voor = kloon(lijst.items);
+  const { erbij, alGehad } = voegToe(kandidaten(tekst).map((k) => k.naam));
+  return { erbij, alGehad, herstel: () => { lijst.items = voor; bewaarLijst(); render(); } };
 }
 
 // ── Openen en sluiten ──────────────────────────────────────────
@@ -527,7 +587,15 @@ const RUIS = new RegExp("^(?:<?(?:media|afbeelding|video|audio|gif|sticker)s? we
   + "|vandaag|gisteren|typ een bericht|bericht|online|aan het typen.*|laatst gezien.*|tik hier voor groepsinfo|groepsinfo"
   + "|(?:maan|dins|woens|donder|vrij|zater|zon)dag|\\d{1,2} \\p{L}+ \\d{4}|\\d{1,2}[-./]\\d{1,2}[-./]\\d{2,4})$", "iu");
 const OPVULLING_VOOR = /^(?:(?:nog|ook|graag|even|en|wil iemand|kan iemand|kun je|kunnen jullie|halen|kopen)\s+)+/i;
-const OPVULLING_NA = /\s+(?:(?:is|zijn)\s+op|graag|aub|a\.u\.b\.?|pls|please|nodig|halen|kopen|meenemen)$/i;
+const OPVULLING_NA = /\s+(?:(?:is|zijn)\s+op|graag|aub|a\.u\.b\.?|pls|please|nodig|halen|kopen|meenemen|en|of)$/i;
+// Datums zoals WhatsApp ze boven de berichten zet: "Vr 4 dec", "vrijdag 4 december 2026", "4 dec", "4-12".
+const DAGEN = "ma|di|wo|do|vr|za|zo|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag";
+const MAANDEN = "jan|januari|feb|februari|mrt|maart|apr|april|mei|jun|juni|jul|juli|aug|augustus|sep|sept|september|okt|oktober|nov|november|dec|december";
+const DATUM = new RegExp(`^(?:(?:${DAGEN})\\.?,?\\s*)?(?:\\d{1,2}\\s*(?:${MAANDEN})\\.?(?:\\s+\\d{4})?|\\d{1,2}[-./]\\d{1,2}(?:[-./]\\d{2,4})?)$|^(?:${DAGEN})\\.?$`, "i");
+// Losse woorden die nooit een artikel zijn
+const LOS = new Set(["en", "of", "ok", "oke", "oké", "ja", "nee", "de", "het", "een", "ik", "jij", "wij", "ook", "nog", "top", "prima",
+  "super", "thanks", "dank", "bedankt", "dankje", "dankjewel", "graag", "goed", "lekker", "haha", "hoi", "hey",
+  "boodschappen", "boodschappenlijst"].map((w) => w.replace(/é/g, "e")));
 
 function schoonDeel(s) {
   let d = s
@@ -544,11 +612,13 @@ function schoonDeel(s) {
 // Tekst → voorstellen: [{ naam, groep, bekend, aan }]
 function kandidaten(tekst, { foto = false } = {}) {
   const ruis = new Set(leesRuis());
+  const negeer = new Set(leesNegeer().map(sleutel));
+  const weg = (s) => !s || DATUM.test(s) || LOS.has(sleutel(s)) || negeer.has(sleutel(s));
   const uit = [];
   const gezien = new Set();
-  for (let regel of tekst.replace(/\r\n?/g, "\n").replace(/[‎‏‪-‮]/g, "").split("\n")) {
+  for (let regel of tekst.replace(/\r\n?/g, "\n").replace(/[\u200e\u200f\u202a-\u202e]/g, "").split("\n")) {
     regel = schoon(regel.replace(WA_KOP, ""));
-    if (!regel || RUIS.test(regel) || /^~/.test(regel) || /^\+?\d[\d\s()-]{7,}$/.test(regel)) continue;
+    if (!regel || RUIS.test(regel) || weg(regel) || /^#{1,6}\s/.test(regel) || /^~/.test(regel) || /^\+?\d[\d\s()-]{7,}$/.test(regel)) continue;
     if (/^\d{1,2}[:.]\d{2}\b/.test(regel) && !/\p{L}{2}/u.test(regel.slice(5))) continue; // alleen een tijd
     const heel = schoonDeel(regel);
     let delen;
@@ -563,7 +633,7 @@ function kandidaten(tekst, { foto = false } = {}) {
     }
     for (const deel of delen) {
       const letters = (deel.match(/\p{L}/gu) || []).length;
-      if (letters < 2) continue;
+      if (letters < 2 || weg(deel)) continue;
       const woorden = deel.split(" ").length;
       const artikel = zoekArtikel(deel) || (woorden >= 3 ? artikelInZin(deel) : null);
       const naam = artikel?.naam || hoofdletter(deel);
@@ -603,7 +673,11 @@ function toonImport({ titel, bezig = "", fout = "", voorstellen = null }) {
       el("input", { type: "text", class: "naam", value: v.naam, "aria-label": "Artikel", autocomplete: "off", enterkeyhint: "done" }),
       el("small", {}, (v.al ? "staat al op de lijst" : v.weer ? `afgevinkt, weer nodig${v.groep ? " · " + v.groep : ""}`
         : v.eerderUit ? "eerder uitgevinkt" : v.groep || "nieuw, nog zonder groep")
-        + (v.uit ? ` · uit: ‘${v.uit}’` : ""))))));
+        + (v.uit ? ` · uit: ‘${v.uit}’` : ""))),
+    ...(v.bekend ? [] : [el("button", {
+      type: "button", class: "bs-nooit", title: "Nooit meer voorstellen", "aria-label": `${v.naam} nooit meer voorstellen`,
+      onclick: (e) => { e.preventDefault(); zetNegeer([...leesNegeer(), v.naam]); e.currentTarget.closest(".bs-kandidaat").remove(); telImport(); },
+    }, "Nooit")]))));
   $("#bsImportKnoppen").hidden = !voorstellen?.length;
   telImport();
   if (!dlg.open) dlg.showModal();
@@ -635,13 +709,24 @@ function voegImportToe() {
   toast(`${erbij} ${erbij === 1 ? "artikel" : "artikelen"} op de lijst${alGehad ? ` (${alGehad} stond${alGehad === 1 ? "" : "en"} er al op)` : ""}`);
 }
 
+// Staat er een afbeelding op het klembord (bijv. een screenshot via "Kopieer en verwijder"), dan wordt die
+// gelezen zoals bij de fotoknop; anders de tekst.
 async function plakUitKlembord() {
   let tekst = "";
+  let beeld = null;
   try {
-    tekst = await navigator.clipboard.readText();
-  } catch {
-    return toast("Geen toegang tot het klembord");
+    if (navigator.clipboard.read) {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (type) { beeld = await item.getType(type); break; }
+        if (item.types.includes("text/plain")) { tekst = await (await item.getType("text/plain")).text(); break; }
+      }
+    } else tekst = await navigator.clipboard.readText();
+  } catch (e) {
+    if (e?.name === "NotAllowedError") return toast("Geen toegang tot het klembord");
+    try { tekst = await navigator.clipboard.readText(); } catch { return toast("Geen toegang tot het klembord"); }
   }
+  if (beeld) return leesFoto(beeld);
   if (!tekst.trim()) return toast("Het klembord is leeg");
   toonImport({ titel: "Van het klembord", voorstellen: kandidaten(tekst) });
 }
@@ -794,13 +879,14 @@ export function startBoodschappen(opties) {
   });
   $("#frmSjabloon").addEventListener("submit", (e) => {
     if (e.submitter?.value !== "opslaan") return;
-    const groepen = leesTekst($("#bsSjabloonTekst").value);
+    const { groepen, negeer } = leesTekst($("#bsSjabloonTekst").value);
     if (!groepen.length) {
       e.preventDefault();
       $("#bsSjabloonFout").textContent = "Geen groepen of artikelen gevonden. Begin een groep met ## en een artikel met -.";
       return;
     }
     const aantal = groepen.reduce((n, g) => n + g.artikelen.length, 0);
+    if (negeer) zetNegeer(negeer);
     wijzigSjabloon(() => { sjabloon = { groepen }; }, `Sjabloon bewaard: ${groepen.length} groepen, ${aantal} artikelen`);
   });
 
@@ -813,6 +899,7 @@ export function startBoodschappen(opties) {
   window.addEventListener("storage", (e) => {
     if (e.key === SLEUTEL.lijst) { lijst.items = leesLijst().items; render(); }
     if (e.key === SLEUTEL.sjabloon) { sjabloon = leesSjabloon(); indexeer(); render(); }
+    if (e.key === SLEUTEL.negeer && bewerken) render();
   });
 
   if (lijst.open && Date.now() - lijst.gezien < UUR) openBoodschappen();

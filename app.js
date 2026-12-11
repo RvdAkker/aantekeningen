@@ -4,7 +4,7 @@ import {
   history, historyKeymap, standardKeymap, insertNewline,
 } from "./vendor/codemirror.js";
 // Boodschappenlijst: eigen scherm in een eigen bestand (🛒 in de balk).
-import { startBoodschappen, boodschappenOpen, sluitBoodschappen } from "./boodschappen.js";
+import { startBoodschappen, boodschappenOpen, sluitBoodschappen, zetOpBoodschappenlijst } from "./boodschappen.js";
 
 // Aantekeningen — tijdelijke inbox die notities via Advanced URI doorzet naar Obsidian.
 // Alles blijft lokaal in deze browser (localStorage); er is bewust geen synchronisatie.
@@ -379,6 +379,22 @@ function voerUit(actie) {
 }
 
 // Doorgezet = naar de prullenmand; daar ligt de notitie nog 30 dagen als vangnet.
+// Snelmenu 🛒: de notitie op de boodschappenlijst (elke regel een artikel); de notitie gaat naar de prullenmand.
+// "Ongedaan maken" zet de lijst terug en haalt de notitie terug.
+function naarBoodschappen() {
+  const n = huidige();
+  const tekst = n.tekst.trim();
+  if (!tekst) return toast("De notitie is leeg");
+  const { erbij, alGehad, herstel } = zetOpBoodschappenlijst(tekst);
+  if (!erbij && !alGehad) return toast("Geen artikelen gevonden in de notitie");
+  const id = n.id;
+  n.verwijderd = Date.now();
+  maakNieuw();
+  wissel(huidigId);
+  if (smal()) sluitPanelen();
+  toast(erbij ? `🛒 ${erbij} ${erbij === 1 ? "artikel" : "artikelen"} op de lijst` : "🛒 Stond al op de lijst",
+    "Ongedaan maken", () => { herstel(); terugzetten(id); });
+}
 function verstuur(n, uri, melding) {
   const id = n.id;
   n.verwijderd = Date.now();
@@ -621,7 +637,8 @@ function rijen(acties) {
 }
 
 // ── Snelmenu ───────────────────────────────────────────────────
-// Balk onder de notitie met alleen de emoji van de acties die je zelf kiest (Instellingen).
+// Balk onder de notitie met alleen de emoji van de acties die je zelf kiest (Instellingen), met vooraan altijd
+// 🛒 (notitie op de boodschappenlijst).
 // De keuze verwijst naar de naam van een actie; een naam die niet (meer) bestaat, wordt overgeslagen.
 function snelkeuze() {
   const k = leesJSON(SLEUTEL.snelmenu, []);
@@ -642,8 +659,10 @@ function renderSnelmenu() {
     ? [el("span", { class: "snelkop", "aria-hidden": "true" }, "📚"),
        ...boeken.map((b) => knop({ class: "actie boek", title: `Toevoegen aan ${b.naam}`, onclick: () => voegToeAan(b) },
          el("span", { class: "tekst" }, b.naam)))]
-    : acties.map((a) => knop({ class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
-         el("span", { class: "ico" }, a.icoon || "•")))));
+    : [knop({ class: "actie", title: "Op de boodschappenlijst", "aria-label": "Op de boodschappenlijst", onclick: naarBoodschappen },
+         el("span", { class: "ico" }, "🛒")),
+       ...acties.map((a) => knop({ class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
+         el("span", { class: "ico" }, a.icoon || "•")))]));
   balk.hidden = !acties.length;
   document.body.classList.toggle("met-snelmenu", acties.length > 0);
 }

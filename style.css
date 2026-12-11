@@ -95,7 +95,8 @@ body {
 #btnActies svg { width: 26px; height: 26px; stroke: none; }
 #btnActies circle { fill: #111; }
 #btnActies path { fill: var(--accent); }
-/* Licht/donker, zelfde ronde knop als op het takendashboard */
+/* Licht/donker, zelfde ronde knop als op het takendashboard; bovenaan het actiepaneel, links van het kruisje */
+.kopknoppen { display: flex; align-items: center; gap: 6px; flex: none; }
 .thema {
   flex: none; display: flex; align-items: center; justify-content: center;
   width: 30px; height: 30px; margin-left: 4px; padding: 0;
@@ -457,6 +458,9 @@ dialog .bs-kandidaat input[type="checkbox"] { flex: none; width: 22px; height: 2
 dialog .bs-kandidaat input.naam { width: 100%; padding: 2px 0; border: 0; border-radius: 0; background: transparent; font-size: 17px; }
 dialog .bs-kandidaat input.naam:focus { outline: none; box-shadow: 0 1px 0 var(--accent); }
 .bs-kandidaat small { font-size: 12px; color: var(--zacht); }
+.bs-nooit { flex: none; align-self: stretch; padding: 0 2px 0 8px; border: 0; background: none; color: var(--zacht); font: inherit; font-size: 13px; cursor: pointer; }
+.bs-nooit:hover { color: var(--gevaar); }
+.bs-bewerk .uitleg { margin: -2px 4px 2px; font-size: 13px; }
 #dlgSjabloon textarea { font-family: inherit; font-size: 16px; line-height: 1.45; min-height: 45dvh; }
 dialog code { font-size: 12px; }
 /* Breed scherm: de inhoud in het midden, niet breder dan 720px */
