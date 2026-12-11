@@ -3,6 +3,8 @@ import {
   EditorState, StateField, EditorView, Decoration, keymap, placeholder,
   history, historyKeymap, standardKeymap, insertNewline,
 } from "./vendor/codemirror.js";
+// Boodschappenlijst: eigen scherm in een eigen bestand (🛒 in de balk).
+import { startBoodschappen, boodschappenOpen, sluitBoodschappen } from "./boodschappen.js";
 
 // Aantekeningen — tijdelijke inbox die notities via Advanced URI doorzet naar Obsidian.
 // Alles blijft lokaal in deze browser (localStorage); er is bewust geen synchronisatie.
@@ -241,6 +243,7 @@ function wissel(naar) {
 }
 
 function nieuweNotitie() {
+  sluitBoodschappen();
   const h = vind(huidigId);
   if (!(h && !h.verwijderd && isLeeg(h))) maakNieuw();
   wissel(huidigId);
@@ -250,6 +253,7 @@ function nieuweNotitie() {
 function openNotitie(id) {
   const n = vind(id);
   if (!n || n.verwijderd) return;
+  sluitBoodschappen();
   wissel(id);
   if (smal()) sluitPanelen();
   view.focus();
@@ -898,10 +902,10 @@ $("#btnWeg").addEventListener("click", () => {
   naarPrullenmand(n.id);
 });
 document.querySelectorAll("[data-sluit]").forEach((e) => e.addEventListener("click", sluitPanelen));
-document.querySelectorAll(".segment button").forEach((b) =>
+document.querySelectorAll("#paneelLijst .segment button").forEach((b) =>
   b.addEventListener("click", () => {
     tab = b.dataset.tab;
-    document.querySelectorAll(".segment button").forEach((x) => x.classList.toggle("actief", x === b));
+    document.querySelectorAll("#paneelLijst .segment button").forEach((x) => x.classList.toggle("actief", x === b));
     renderLijst();
   })
 );
@@ -981,10 +985,10 @@ if (window.visualViewport) {
 }
 
 // Cursor meteen in de notitie, bij het openen en bij terugkomen in de app. Niet als je in een
-// ander veld zit, Instellingen open is of een paneel over de notitie ligt.
+// ander veld zit, Instellingen open is, de boodschappenlijst open is of een paneel over de notitie ligt.
 // Op iPhone en iPad laat iOS het toetsenbord zonder tik niet verschijnen.
 function cursorInNotitie({ naarEinde = false } = {}) {
-  if (dlg.open || document.hidden) return;
+  if (dlg.open || document.hidden || boodschappenOpen()) return;
   if (smal() && document.body.matches(".lijst-open, .acties-open")) return;
   const actief = document.activeElement;
   if (actief && !view.hasFocus && actief.matches("input, textarea, select")) return;
@@ -1002,6 +1006,11 @@ toonHuidige();
 bewaar();
 renderActies();
 pasWeergaveToe();
+startBoodschappen({
+  toast,
+  bijOpenen: () => { if (smal()) sluitPanelen(); },
+  bijSluiten: () => cursorInNotitie(),
+});
 cursorInNotitie({ naarEinde: true });
 navigator.storage?.persist?.().catch(() => {});
 if ("serviceWorker" in navigator && /^https:|^http:\/\/localhost/.test(location.href)) {

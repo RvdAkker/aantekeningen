@@ -87,9 +87,9 @@ body {
 .knop:hover { background: var(--kies); }
 .knop.accent { background: var(--accent); color: var(--accent-tekst); font-weight: 600; padding: 0 14px; min-height: 38px; }
 .knop svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* Plakken: zonder vulling, met oranje rand */
-#btnPlak { width: 64px; height: 38px; min-height: 38px; margin-right: 4px; padding: 0; border: 1.5px solid var(--accent); }
-#btnPlak svg { width: 26px; height: 26px; }
+/* Plakken: zonder vulling, met oranje rand; even smal als Acties (ruimte voor de 🛒-knop) */
+#btnPlak { width: 38px; min-width: 38px; height: 38px; min-height: 38px; margin-right: 4px; padding: 0; border: 1.5px solid var(--accent); }
+#btnPlak svg { width: 25px; height: 25px; }
 /* Acties: zwart rondje met oranje pijltje op de oranje knop, half zo breed als met tekst */
 #btnActies { min-width: 38px; width: 38px; padding: 0; }
 #btnActies svg { width: 26px; height: 26px; stroke: none; }
@@ -105,7 +105,7 @@ body {
 .thema:hover { border-color: var(--accent); }
 /* Tekens en woorden van de notitie, klein en lichtgrijs */
 /* Tekens boven, woorden eronder, rechts uitgelijnd, 10px van de plakknop (8px marge + 2px gap van de balk) */
-.telling { flex: none; margin: 0 8px 0 6px; font-size: 12px; line-height: 1.2; text-align: right; color: var(--zacht); opacity: .75; font-variant-numeric: tabular-nums; white-space: pre; }
+.telling { flex: none; margin: 0 8px 0 2px; font-size: 12px; line-height: 1.2; text-align: right; color: var(--zacht); opacity: .75; font-variant-numeric: tabular-nums; white-space: pre; }
 .teller { font-size: 14px; font-variant-numeric: tabular-nums; }
 .link { appearance: none; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; cursor: pointer; padding: 8px 0; }
 
@@ -315,3 +315,153 @@ dialog .chip {
 .fout:empty { display: none; }
 .knoppen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ruimte { flex: 1; }
+
+/* ── Boodschappen (boodschappen.js) ───────────────── */
+/* Knop in de balk: zelfde oranje rand als de plakknop; open = oranje gevuld. Het getal = nog te halen. */
+#btnBoodschappen {
+  position: relative; width: 38px; min-width: 38px; height: 38px; min-height: 38px; margin-left: 4px; padding: 0;
+  border: 1.5px solid var(--accent);
+}
+#btnBoodschappen svg { width: 24px; height: 24px; }
+#btnBoodschappen[aria-pressed="true"] { background: var(--accent); color: var(--accent-tekst); }
+.bs-badge {
+  position: absolute; top: -7px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--accent); color: var(--accent-tekst); box-shadow: 0 0 0 2px var(--bar);
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+}
+#btnBoodschappen[aria-pressed="true"] .bs-badge { background: var(--tekst); color: var(--bar); }
+/* Open: het scherm neemt de plek van de notitie in; de knoppen voor de notitie gaan weg. */
+.bs { grid-area: editor; display: none; flex-direction: column; min-height: 0; background: var(--bg); }
+body.boodschappen-open .bs { display: flex; }
+body.boodschappen-open main,
+body.boodschappen-open :is(#telling, #btnPlak, #btnWeg, #btnNieuw, #btnActies) { display: none; }
+body.boodschappen-open .bar .titel { visibility: visible; color: var(--tekst); }
+body.boodschappen-open .toast { transform: translate(-50%, calc(-100% - 64px - var(--onder))); }
+
+.bs-kop {
+  flex: none; display: flex; flex-direction: column; gap: 10px;
+  padding: 12px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--lijn); background: var(--bar);
+}
+.bs .segment { flex: none; }
+.bs .segment button { padding: 9px 8px; font-size: 15px; }
+.bs-invoer { display: flex; align-items: center; gap: 6px; }
+.bs-invoer input[type="text"] {
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--lijn); border-radius: 10px;
+  background: var(--vlak); color: var(--tekst); font: inherit; font-size: 17px;
+}
+.bs-invoer input[type="text"]:focus { outline: none; border-color: var(--accent); }
+.bs-invoer .knop { flex: none; width: 44px; min-width: 44px; height: 44px; padding: 0; border: 1.5px solid var(--accent); }
+.bs-opties { display: flex; align-items: center; gap: 14px; min-height: 34px; font-size: 15px; }
+.bs-opties .link { padding: 6px 2px; }
+.bs-opties .knop.accent { min-height: 34px; padding: 0 16px; }
+/* Schakelaar (zoals op de iPhone) */
+.schakel { display: inline-flex; align-items: center; gap: 10px; color: var(--tekst); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.schakel input {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 46px; height: 28px; margin: 0;
+  border-radius: 14px; background: var(--lijn); cursor: pointer; transition: background .15s;
+}
+.schakel input::before {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .15s;
+}
+.schakel input:checked { background: var(--accent); }
+.schakel input:checked::before { transform: translateX(18px); }
+.schakel input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.bs-lijst {
+  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  padding: 4px max(12px, env(safe-area-inset-right)) 24px max(12px, env(safe-area-inset-left));
+}
+.bs .voet { background: var(--bar); }
+.bs .leeg { line-height: 1.5; }
+.knoppen.midden { justify-content: center; margin-top: 16px; }
+.bs-groep { margin-top: 6px; }
+.bs-groepkop {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin: 0; padding: 12px 4px 6px;
+  border: 0; background: none; color: var(--zacht); font: inherit; font-size: 13px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .06em; text-align: left;
+}
+button.bs-groepkop { cursor: pointer; }
+.bs-groepkop.klaar { opacity: .65; }
+.bs-groepkop.klaar .bs-aantal { color: var(--accent); }
+.bs-aantal { font-variant-numeric: tabular-nums; }
+.bs-rijen { list-style: none; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--lijn); border-radius: 12px; background: var(--vlak); }
+.bs-rijen + .bs-groepkop { margin-top: 8px; }
+.bs-rij { display: flex; align-items: center; border-top: 1px solid var(--lijn); }
+.bs-rij:first-child { border-top: 0; }
+/* Hele rij = afvinken; groot tikdoel voor in de winkel */
+.bs-vink {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 10px 6px 10px 14px;
+  border: 0; background: none; color: inherit; font: inherit; font-size: 18px; line-height: 1.3; text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.bs-vink:active { background: var(--kies); }
+.bs-bol { position: relative; flex: none; width: 26px; height: 26px; border: 2px solid var(--accent); border-radius: 50%; }
+.bs-rij.af .bs-bol { background: var(--accent); }
+.bs-rij.af .bs-bol::after {
+  content: ""; position: absolute; left: 6px; top: 6.5px; width: 10px; height: 5px;
+  border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg);
+}
+.bs-naam { min-width: 0; overflow-wrap: anywhere; }
+.bs-rij.af .bs-naam { color: var(--zacht); text-decoration: line-through; }
+.bs-weg { flex: none; min-width: 48px; min-height: 54px; border-radius: 0; color: var(--zacht); font-size: 16px; }
+.bs-weg:hover { color: var(--gevaar); }
+/* Los artikel: groep kiezen (onzichtbare keuzelijst over het knopje, op iOS het draaiwiel) */
+.bs-groepkies {
+  position: relative; flex: none; display: inline-flex; align-items: center; min-height: 34px; padding: 0 10px;
+  border: 1px dashed var(--accent); border-radius: 17px; color: var(--accent); font-size: 14px; white-space: nowrap; cursor: pointer;
+}
+.bs-groepkies select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+/* Sjabloon tonen: alle artikelen als knopjes; oranje = op de lijst */
+.bs-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.bs-chip {
+  min-height: 44px; padding: 8px 14px; border: 1px solid var(--lijn); border-radius: 22px; background: var(--vlak);
+  color: var(--tekst); font: inherit; font-size: 16px; line-height: 1.25; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bs-chip:hover { border-color: var(--accent); }
+.bs-chip.gekozen { border-color: var(--accent); background: var(--accent); color: var(--accent-tekst); font-weight: 600; }
+.bs-chip.af { border-color: var(--accent); background: var(--kies); color: var(--zacht); text-decoration: line-through; }
+/* Sjabloon bewerken: dezelfde rijen als de volgorde van de boeken, met een tekstveld */
+.bs-bewerk { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
+.bs-bewerk:first-child { margin-top: 8px; }
+.sorteerrij input.tekst {
+  flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; color: var(--tekst); font: inherit; font-size: 16px;
+}
+.sorteerrij input.tekst:focus { outline: none; }
+.sorteerrij:focus-within { border-style: solid; }
+.bs-groepnaam { border-style: solid; background: var(--kies); }
+.bs-groepnaam input.tekst { font-weight: 700; }
+.sorteerrij .knop.weg { color: var(--zacht); font-size: 15px; }
+.sorteerrij .knop.weg:hover { color: var(--gevaar); }
+.bs-plus input {
+  width: 100%; height: 44px; padding: 0 10px; border: 1px dashed var(--lijn); border-radius: 8px;
+  background: transparent; color: var(--tekst); font: inherit; font-size: 16px;
+}
+.bs-plus input:focus { outline: none; border: 1px solid var(--accent); }
+/* Toevoegen uit WhatsApp (plakken of foto) */
+#bsImportVoortgang { width: 100%; accent-color: var(--accent); }
+#bsImportUitleg.fout { font-size: 14px; }
+.bs-alles { justify-content: flex-end; gap: 16px; margin: -8px 0 -6px; }
+.bs-alles .link { font-size: 14px; padding: 4px 0; }
+.bs-import { display: flex; flex-direction: column; gap: 6px; max-height: 55dvh; overflow-y: auto; }
+.bs-import:empty { display: none; }
+dialog .bs-kandidaat {
+  flex-direction: row; align-items: center; gap: 12px; padding: 4px 12px; border: 1px solid var(--lijn); border-radius: 10px;
+  background: var(--bg); color: var(--tekst); cursor: pointer;
+}
+dialog .bs-kandidaat.al { opacity: .6; }
+dialog .bs-kandidaat input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; accent-color: var(--accent); }
+.bs-kandidaat-tekst { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 4px 0; }
+dialog .bs-kandidaat input.naam { width: 100%; padding: 2px 0; border: 0; border-radius: 0; background: transparent; font-size: 17px; }
+dialog .bs-kandidaat input.naam:focus { outline: none; box-shadow: 0 1px 0 var(--accent); }
+.bs-kandidaat small { font-size: 12px; color: var(--zacht); }
+#dlgSjabloon textarea { font-family: inherit; font-size: 16px; line-height: 1.45; min-height: 45dvh; }
+dialog code { font-size: 12px; }
+/* Breed scherm: de inhoud in het midden, niet breder dan 720px */
+@media (min-width: 900px) {
+  .bs-kop, .bs-lijst, .bs .voet {
+    padding-left: max(24px, calc((100% - 720px) / 2)); padding-right: max(24px, calc((100% - 720px) / 2));
+  }
+}

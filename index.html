@@ -27,6 +27,10 @@
     <span id="teller" class="teller">0</span>
   </button>
   <button id="btnThema" class="thema" title="Wissel tussen licht en donker" aria-label="Wissel tussen licht en donker">🌙</button>
+  <button id="btnBoodschappen" class="knop" title="Boodschappenlijst" aria-label="Boodschappenlijst" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4h2.3l2.3 10.6a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2L20.8 8H6"/><circle cx="9.5" cy="19.6" r="1.4"/><circle cx="17" cy="19.6" r="1.4"/></svg>
+    <span id="bsTeller" class="bs-badge" aria-hidden="true" hidden></span>
+  </button>
   <div class="titel">Aantekeningen</div>
   <span id="telling" class="telling" title="Tekens en woorden">0c
 0w</span>
@@ -48,6 +52,30 @@
   <div id="editor" class="schrijfvlak"></div>
   <nav id="snelmenu" class="snelmenu" aria-label="Snelmenu" hidden></nav>
 </main>
+
+<!-- Boodschappenlijst (boodschappen.js): vervangt de notitie zolang hij open is -->
+<section id="boodschappen" class="bs" aria-label="Boodschappen">
+  <div class="bs-kop">
+    <div id="bsWeergave" class="segment" role="tablist" aria-label="Weergave">
+      <button type="button" data-weergave="simpel" role="tab">Simpel</button>
+      <button type="button" data-weergave="uitgebreid" role="tab">Uitgebreid</button>
+    </div>
+    <form id="bsInvoer" class="bs-invoer" autocomplete="off">
+      <input id="bsNieuw" type="text" list="bsSuggesties" placeholder="Artikel toevoegen" aria-label="Artikel toevoegen" enterkeyhint="done" autocapitalize="sentences">
+      <button type="button" id="bsPlak" class="knop" title="Plakken, bijv. uit WhatsApp" aria-label="Plakken, bijv. uit WhatsApp">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM9 5H6v15.5h12V5h-3M9 11h6M9 15h4"/></svg>
+      </button>
+      <button type="button" id="bsFoto" class="knop" title="Artikelen uit een foto of screenshot" aria-label="Artikelen uit een foto of screenshot">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5a2 2 0 0 1 2-2h2.2L9.2 4.5h5.6l1.5 2h2.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/></svg>
+      </button>
+      <input id="bsFotoBestand" type="file" accept="image/*" hidden>
+    </form>
+    <datalist id="bsSuggesties"></datalist>
+    <div id="bsOpties" class="bs-opties" hidden></div>
+  </div>
+  <div id="bsLijst" class="bs-lijst"></div>
+  <div id="bsVoet" class="voet"></div>
+</section>
 
 <aside id="paneelLijst" class="paneel" aria-label="Notities">
   <div class="paneelkop">
@@ -107,6 +135,40 @@
     <p id="fout" class="fout" role="alert"></p>
     <div class="knoppen">
       <button type="button" id="btnStandaard" class="link">Standaardacties terugzetten</button>
+      <span class="ruimte"></span>
+      <button value="annuleer" formnovalidate class="knop">Annuleren</button>
+      <button value="opslaan" class="knop accent">Opslaan</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgBsImport">
+  <form method="dialog" id="frmBsImport">
+    <h2 id="bsImportTitel">Toevoegen</h2>
+    <p id="bsImportUitleg" class="hint"></p>
+    <progress id="bsImportVoortgang" hidden></progress>
+    <div id="bsImportKnoppen" class="knoppen bs-alles">
+      <button type="button" id="bsImportAlles" class="link">Alles aan</button>
+      <button type="button" id="bsImportNiets" class="link">Alles uit</button>
+    </div>
+    <div id="bsImportLijst" class="bs-import"></div>
+    <div class="knoppen">
+      <span class="ruimte"></span>
+      <button value="annuleer" formnovalidate class="knop">Annuleren</button>
+      <button value="ok" id="bsImportOk" class="knop accent">Toevoegen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgSjabloon">
+  <form method="dialog" id="frmSjabloon">
+    <h2>Sjabloon als tekst</h2>
+    <p class="hint">Per groep een kopje (<code>## Groente en fruit</code>), daaronder elk artikel op een eigen regel (<code>- Appels</code>). De volgorde van de groepen is de volgorde in de winkel.</p>
+    <textarea id="bsSjabloonTekst" rows="16" spellcheck="false" autocapitalize="off" aria-label="Sjabloon"></textarea>
+    <p id="bsSjabloonFout" class="fout" role="alert"></p>
+    <div class="knoppen">
+      <button type="button" id="btnSjabloonPlak" class="link">Plakken</button>
+      <button type="button" id="btnSjabloonKopieer" class="link">Kopiëren</button>
       <span class="ruimte"></span>
       <button value="annuleer" formnovalidate class="knop">Annuleren</button>
       <button value="opslaan" class="knop accent">Opslaan</button>
