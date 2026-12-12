@@ -443,6 +443,25 @@ function verplaatsBoek(pad, stap) {
     .find((k) => k.dataset.pad === pad && k.dataset.stap === String(stap) && !k.disabled)?.focus();
 }
 
+// Handmatig van de lijst halen, zonder te verversen in Obsidian. Staat het boek bij de
+// volgende keer plakken nog in de kluis als 'nu lezen', dan komt het gewoon terug.
+function verwijderBoek(pad) {
+  const lijst = leesJSON(SLEUTEL.leeslijst, null);
+  const boek = lijst?.boeken?.find((b) => b.pad === pad);
+  if (!boek) return;
+  const volgorde = gesorteerdeBoeken().map((b) => b.pad);
+  schrijf(SLEUTEL.leeslijst, { ...lijst, boeken: lijst.boeken.filter((b) => b.pad !== pad) });
+  schrijf(SLEUTEL.boekvolgorde, volgorde.filter((p) => p !== pad));
+  renderLeeslijst();
+  renderActies();
+  toast(`${boek.naam} van de lijst gehaald`, "Ongedaan maken", () => {
+    schrijf(SLEUTEL.leeslijst, lijst);
+    schrijf(SLEUTEL.boekvolgorde, volgorde);
+    renderLeeslijst();
+    renderActies();
+  });
+}
+
 let boekenSorteren = false;
 function renderLeeslijst() {
   const lijst = leesJSON(SLEUTEL.leeslijst, null);
@@ -453,10 +472,10 @@ function renderLeeslijst() {
     return;
   }
   const boeken = gesorteerdeBoeken();
-  const sorteren = boekenSorteren && boeken.length > 1;
+  const sorteren = boekenSorteren && boeken.length > 0;
   const kop = el("div", { class: "kopregel" }, el("h3", {}, "Boeken die ik nu lees"),
-    ...(boeken.length > 1
-      ? [el("button", { class: "link", onclick: () => { boekenSorteren = !sorteren; renderLeeslijst(); } }, sorteren ? "Klaar" : "Volgorde")]
+    ...(boeken.length
+      ? [el("button", { class: "link", onclick: () => { boekenSorteren = !sorteren; renderLeeslijst(); } }, sorteren ? "Klaar" : "Bewerken")]
       : []));
   const pijl = (i, n, stap) =>
     el("button", {
@@ -466,7 +485,8 @@ function renderLeeslijst() {
       onclick: () => verplaatsBoek(i.pad, stap),
     }, stap < 0 ? "↑" : "↓");
   const rij = (i, n) => sorteren
-    ? el("div", { class: "sorteerrij" }, el("span", { class: "tekst", title: i.naam }, i.naam), pijl(i, n, -1), pijl(i, n, 1))
+    ? el("div", { class: "sorteerrij" }, el("span", { class: "tekst", title: i.naam }, i.naam), pijl(i, n, -1), pijl(i, n, 1),
+        el("button", { class: "knop weg", title: "Van de lijst halen", "aria-label": `${i.naam} van de lijst halen`, onclick: () => verwijderBoek(i.pad) }, "✕"))
     : el("button", { class: "actie", title: i.naam, onclick: () => voegToeAan(i) }, el("span", { class: "tekst" }, i.naam));
   $("#leeslijst").replaceChildren(kop,
     boeken.length ? el("div", { class: "leesgroep" }, ...boeken.map(rij)) : el("p", { class: "uitleg" }, "Geen"));
