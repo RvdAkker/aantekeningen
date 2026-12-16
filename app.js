@@ -672,39 +672,48 @@ function snelkeuze() {
   const k = leesJSON(SLEUTEL.snelmenu, []);
   return Array.isArray(k) ? k.filter((n) => typeof n === "string") : [];
 }
-// Verticaal vegen (of scrollen) over de balk wisselt tussen de acties en de boeken (📚).
+// Verticaal vegen (of scrollen) over de balk wisselt tussen de rijen: acties (emoji), comedy (🎭) en boeken (📚).
+// Omhoog vegen (of omlaag scrollen) = de rij eronder, omlaag vegen = de rij erboven; na de laatste komt de eerste weer.
+// Een rij zonder knoppen (geen comedy-acties, geen boeken) wordt overgeslagen.
 let snelModus = "acties";
+const comedyActies = () => instellingen.acties.filter((a) => a.groep === "Comedy");
+const snelModi = () => ["acties", ...(comedyActies().length ? ["comedy"] : []), ...(gesorteerdeBoeken().length ? ["boeken"] : [])];
 function renderSnelmenu() {
   const gekozen = new Set(snelkeuze());
   const acties = instellingen.acties.filter((a) => gekozen.has(a.naam));
-  const boeken = gesorteerdeBoeken();
-  if (!boeken.length) snelModus = "acties";
+  if (!snelModi().includes(snelModus)) snelModus = "acties";
   // Geen focuswissel: de notitie (en het toetsenbord) blijft actief.
   const knop = (eigenschappen, ...inhoud) =>
     el("button", { type: "button", onmousedown: (e) => e.preventDefault(), ...eigenschappen }, ...inhoud);
+  const kop = (emoji) => el("span", { class: "snelkop", "aria-hidden": "true" }, emoji);
+  const woordknop = (a) => knop({ class: "actie woord", title: a.naam, onclick: () => voerUit(a) }, el("span", { class: "tekst" }, a.naam));
+  const inhoud = {
+    acties: () => [
+      knop({ class: "actie", title: "Op de boodschappenlijst", "aria-label": "Op de boodschappenlijst", onclick: naarBoodschappen },
+        el("span", { class: "ico" }, "🛒")),
+      ...acties.map((a) => a.alleenTekst ? woordknop(a)
+        : knop({ class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
+            el("span", { class: "ico" }, a.icoon || "•")))],
+    comedy: () => [kop("🎭"), ...comedyActies().map(woordknop)],
+    boeken: () => [kop("📚"), ...gesorteerdeBoeken().map((b) =>
+      knop({ class: "actie boek", title: `Toevoegen aan ${b.naam}`, onclick: () => voegToeAan(b) },
+        el("span", { class: "tekst" }, b.naam)))],
+  };
   const balk = $("#snelmenu");
-  balk.replaceChildren(...(snelModus === "boeken"
-    ? [el("span", { class: "snelkop", "aria-hidden": "true" }, "📚"),
-       ...boeken.map((b) => knop({ class: "actie boek", title: `Toevoegen aan ${b.naam}`, onclick: () => voegToeAan(b) },
-         el("span", { class: "tekst" }, b.naam)))]
-    : [knop({ class: "actie", title: "Op de boodschappenlijst", "aria-label": "Op de boodschappenlijst", onclick: naarBoodschappen },
-         el("span", { class: "ico" }, "🛒")),
-       ...acties.map((a) => a.alleenTekst
-         ? knop({ class: "actie woord", title: a.naam, onclick: () => voerUit(a) }, el("span", { class: "tekst" }, a.naam))
-         : knop({ class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
-             el("span", { class: "ico" }, a.icoon || "•")))]));
+  balk.replaceChildren(...inhoud[snelModus]());
   balk.hidden = !acties.length;
   document.body.classList.toggle("met-snelmenu", acties.length > 0);
 }
-function wisselSnelmenu() {
-  if (snelModus === "acties" && !gesorteerdeBoeken().length) return toast("Nog geen boeken: zie Acties › Boeken");
-  snelModus = snelModus === "acties" ? "boeken" : "acties";
+function wisselSnelmenu(stap = 1) {
+  const modi = snelModi();
+  if (modi.length < 2) return toast("Nog geen boeken: zie Acties › Boeken");
+  snelModus = modi[(modi.indexOf(snelModus) + stap + modi.length) % modi.length];
   renderSnelmenu();
   $("#snelmenu").scrollLeft = 0;
 }
 {
   const balk = $("#snelmenu");
-  // Aanraken: een duidelijk verticale veeg (omlaag of omhoog); horizontaal blijft gewoon schuiven.
+  // Aanraken: een duidelijk verticale veeg (omhoog = volgende rij, omlaag = vorige); horizontaal blijft gewoon schuiven.
   let start = null;
   balk.addEventListener("touchstart", (e) => {
     const t = e.touches[0];
@@ -716,7 +725,7 @@ function wisselSnelmenu() {
     const dx = t.clientX - start.x;
     const dy = t.clientY - start.y;
     start = null;
-    if (Math.abs(dy) > 30 && Math.abs(dy) > 1.5 * Math.abs(dx)) wisselSnelmenu();
+    if (Math.abs(dy) > 30 && Math.abs(dy) > 1.5 * Math.abs(dx)) wisselSnelmenu(dy < 0 ? 1 : -1);
   }, { passive: true });
   balk.addEventListener("touchcancel", () => { start = null; });
   // Trackpad of muiswiel: één wissel per scrollbeweging (naijlen telt niet als nieuwe beweging).
@@ -728,7 +737,7 @@ function wisselSnelmenu() {
     if (nu - laatst > 250) { som = 0; gewisseld = false; }
     laatst = nu;
     som += e.deltaY;
-    if (!gewisseld && Math.abs(som) > 40) { gewisseld = true; wisselSnelmenu(); }
+    if (!gewisseld && Math.abs(som) > 40) { gewisseld = true; wisselSnelmenu(som > 0 ? 1 : -1); }
   }, { passive: false });
 }
 
