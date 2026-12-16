@@ -37,9 +37,10 @@ const TEMPLATES = "x/0.templates/";
 const TAAK = TEMPLATES + "taken/✅ Taak.md";
 const REFERENTIES = "2. Kennis/1.🗄️referenties";
 const STANDAARD_ACTIES = [
-  { groep: "Dagnotitie", naam: "Dankbaar", icoon: "❤️", alleenIcoon: true, soort: "dagnotitie", kop: "Vandaag ben ik dankbaar voor" },
-  { groep: "Dagnotitie", naam: "Reflectie", icoon: "🟠", alleenIcoon: true, soort: "dagnotitie", kop: "Reflecties" },
-  { groep: "Dagnotitie", naam: "Aantekening", icoon: "⛔️", alleenIcoon: true, soort: "dagnotitie", kop: "LOG" },
+  { groep: "Inbox en dagnotitie", naam: "Inbox (+)", icoon: "📥", alleenIcoon: true, soort: "notitie", map: "+" },
+  { groep: "Inbox en dagnotitie", naam: "Dankbaar", icoon: "❤️", alleenIcoon: true, soort: "dagnotitie", kop: "Vandaag ben ik dankbaar voor" },
+  { groep: "Inbox en dagnotitie", naam: "Reflectie", icoon: "🟠", alleenIcoon: true, soort: "dagnotitie", kop: "Reflecties" },
+  { groep: "Inbox en dagnotitie", naam: "Aantekening", icoon: "⛔️", alleenIcoon: true, soort: "dagnotitie", kop: "LOG" },
   { groep: "Taken", naam: "Taak", icoon: "✅", alleenIcoon: true, soort: "template", template: TAAK },
   { groep: "Taken", naam: "Telefoon", icoon: "📞", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "telefoon", prio: "4", snel: "ja" } },
   { groep: "Taken", naam: "Bericht", icoon: "💬", alleenIcoon: true, soort: "template", template: TAAK, extra: { context: "bericht", prio: "4", snel: "ja" } },
@@ -58,14 +59,16 @@ const STANDAARD_ACTIES = [
   { groep: "Kennis", naam: "Film/serie", icoon: "🎬", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎬 Film, serie, docu of show.md" },
   { groep: "Kennis", naam: "Podcast", icoon: "🎙️", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎙️ Podcast.md" },
   { groep: "Kennis", naam: "Locatie", icoon: "📍", alleenIcoon: true, soort: "template", template: TEMPLATES + "📍 Locatie.md", extra: { snel: "ja" } },
-  { groep: "Ideeën", naam: "Grap", icoon: "🎭", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎭 Grap en comedy.md" },
   { groep: "Ideeën", naam: "Goed idee", icoon: "💡", alleenIcoon: true, soort: "notitie", map: "1. Persoonlijk/6.💡ideeën", link: "⭕️ Bron - goedidee" },
   { groep: "Ideeën", naam: "Blogidee", icoon: "📄", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - blogidee" },
   { groep: "Ideeën", naam: "6 word story", icoon: "6️⃣", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Sixword" },
-  { groep: "Ideeën", naam: "Inbox (+)", icoon: "📥", alleenIcoon: true, soort: "notitie", map: "+" },
   { groep: "Ideeën", naam: "Uitspraak", icoon: "📣", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - uitspraak" },
   { groep: "Ideeën", naam: "Verlanglijst", icoon: "🎁", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Verlanglijst" },
   { groep: "Ideeën", naam: "Droom", icoon: "💭", alleenIcoon: true, soort: "template", template: TEMPLATES + "💭 Droom.md", extra: { snel: "ja" } },
+  // Comedy: één knop per vorm (zonder "programma"); het template vult "comedy-vorm" met "vorm".
+  ...[["bit", "Bit"], ["beat", "Beat"], ["act-out", "Act-out"], ["grap", "Grap"],
+      ["oneliner", "Oneliner"], ["verhaal", "Verhaal"], ["lied", "Lied"], ["typetje", "Typetje"]].map(([vorm, naam]) =>
+    ({ groep: "Comedy", naam, icoon: "🎭", alleenTekst: true, soort: "template", template: TEMPLATES + "🎭 Grap en comedy.md", extra: { vorm } })),
 ];
 const STANDAARD_INSTELLINGEN = { kluis: "SecondBrain", nieuwNaMinuten: 2, acties: STANDAARD_ACTIES };
 
@@ -637,23 +640,28 @@ function boekenBlok() {
 
 // Opeenvolgende acties met "alleenIcoon" komen samen in een raster met alleen de emoji:
 // tot 6 knoppen op één rij, daarboven verdeeld over gelijke rijen (8 → 2 × 4).
+// Opeenvolgende acties met "alleenTekst" (comedy) net zo, maar dan met alleen de naam (max. 4 per rij).
 // Met "nieuweRij: true" begint een actie een eigen rij (bijv. 👊💪👍 onder de taken).
-function kolommenVoor(aantal) {
-  return Math.ceil(aantal / Math.ceil(aantal / 6));
+function kolommenVoor(aantal, max = 6) {
+  return Math.ceil(aantal / Math.ceil(aantal / max));
 }
+const vormVan = (a) => (a.alleenIcoon ? "icoon" : a.alleenTekst ? "tekst" : "gewoon");
 function rijen(acties) {
   const blokken = [];
   for (const a of acties) {
-    const icoon = !!a.alleenIcoon;
+    const vorm = vormVan(a);
     const laatste = blokken.at(-1);
-    if (laatste && laatste.icoon === icoon && !a.nieuweRij) laatste.acties.push(a);
-    else blokken.push({ icoon, acties: [a] });
+    if (laatste && laatste.vorm === vorm && !a.nieuweRij) laatste.acties.push(a);
+    else blokken.push({ vorm, acties: [a] });
   }
-  return blokken.map(({ icoon, acties }) =>
-    el("div", icoon ? { class: "groep iconen", style: `grid-template-columns: repeat(${kolommenVoor(acties.length)}, 1fr)` } : { class: "groep" },
+  return blokken.map(({ vorm, acties }) =>
+    el("div", vorm === "gewoon" ? { class: "groep" }
+      : { class: vorm === "icoon" ? "groep iconen" : "groep teksten",
+          style: `grid-template-columns: repeat(${kolommenVoor(acties.length, vorm === "icoon" ? 6 : 4)}, 1fr)` },
       ...acties.map((a) =>
         el("button", { class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
-          el("span", { class: "ico" }, a.icoon || "•"), ...(icoon ? [] : [a.naam])))));
+          ...(vorm === "tekst" ? [el("span", { class: "tekst" }, a.naam)]
+            : [el("span", { class: "ico" }, a.icoon || "•"), ...(vorm === "icoon" ? [] : [a.naam])])))));
 }
 
 // ── Snelmenu ───────────────────────────────────────────────────
@@ -681,8 +689,10 @@ function renderSnelmenu() {
          el("span", { class: "tekst" }, b.naam)))]
     : [knop({ class: "actie", title: "Op de boodschappenlijst", "aria-label": "Op de boodschappenlijst", onclick: naarBoodschappen },
          el("span", { class: "ico" }, "🛒")),
-       ...acties.map((a) => knop({ class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
-         el("span", { class: "ico" }, a.icoon || "•")))]));
+       ...acties.map((a) => a.alleenTekst
+         ? knop({ class: "actie woord", title: a.naam, onclick: () => voerUit(a) }, el("span", { class: "tekst" }, a.naam))
+         : knop({ class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
+             el("span", { class: "ico" }, a.icoon || "•")))]));
   balk.hidden = !acties.length;
   document.body.classList.toggle("met-snelmenu", acties.length > 0);
 }
