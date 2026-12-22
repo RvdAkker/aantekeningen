@@ -115,10 +115,95 @@ test("komt er iemand tussendoor, dan blijft die wijziging staan", async () => {
   assert.equal(kluis.inhoud.get("b.md"), "oud\nvan Obsidian\n- van mij\n");
 });
 
-test("templates: niet in de kluis, en alleen stil als het template niets vraagt", async () => {
-  const kluis = nepKluis();
-  assert.equal(await zetInKluis(maakOpdracht(TAAK, "x", NU), kluis), false);
-  assert.equal(kluis.inhoud.size, 0);
+// Een verzonnen template met de onderdelen die in de kluis voorkomen: het blok "Externe invoer", vragen met een lijst,
+// met bestanden en met vrije tekst, datums, en een titel als los veld in de frontmatter.
+const TEMPLATE = String.raw`<%*
+ const params = { ...app?.plugins?.plugins?.["obsidian-advanced-uri"]?.lastParameters };
+ let ext = params.text ?? "";
+ try { ext = decodeURIComponent(ext); } catch (e) { /* al gedecodeerd */ }
+ const titel = ext.split("\n")[0] || await tp.system.prompt("Titel?")
+ const project = (await tp.system.suggester((b) => b.basename, app.vault.getMarkdownFiles().filter((b) => b.path), false, "Project?")).basename
+ const tijd = await tp.system.suggester(["5", "10"], ["5", "10"], false, "Tijd?")
+ titleName = "✅ " + titel
+ await tp.file.rename(titleName)
+ await tp.file.move("3. Taken/" + titleName);
+-%>
+---
+aangemaakt: <% tp.file.creation_date("YYYY-MM-DD") %>, <% tp.file.creation_date("HH:mm:ss") %>
+bron: <% params.bron %>
+prioriteit: <% params.prio ? '"' + params.prio + '"' : "" %>
+domein: "[[<% project %>]]"
+persoon:
+   - "[[<% project %>]]"
+tijd:<% tijd ? " " + tijd : "" %>
+titel: <% titel %>
+---
+# <% titel %>
+Project: [[<% project %>]]
+<% ext.split("\n").slice(1).join("\n") %>
+`;
+const metTemplate = (template = TEMPLATE, extra = {}) => nepKluis({ [TAAK.template]: template, ...extra });
+const nieuwIn = (kluis) => [...kluis.inhoud].filter(([pad]) => pad !== TAAK.template);
+
+test("template: ingevuld in de kluis, met lege velden waar het iets vraagt", async () => {
+  const kluis = metTemplate();
+  assert.equal(await zetInKluis(maakOpdracht(TAAK, "Jan mailen\n50% & <% meer %>", NU), kluis), true);
+  assert.deepEqual(nieuwIn(kluis), [["3. Taken/✅ Jan mailen.md", `---
+aangemaakt: 2026-12-22, 09:05:07
+bron: aantekeningenapp
+prioriteit: "1"
+domein:
+persoon:
+tijd:
+titel: Jan mailen
+---
+# Jan mailen
+Project: [[]]
+50% & <% meer %>
+`]]);
+});
+
+test("template: een lastige titel geeft een geldige naam en leesbare eigenschappen", async () => {
+  const kluis = metTemplate();
+  await zetInKluis(maakOpdracht(TAAK, 'Let op: [[Jan]] "km/uur"', NU), kluis);
+  const [[pad, inhoud]] = nieuwIn(kluis);
+  assert.equal(pad, "3. Taken/✅ Let op Jan km uur.md");
+  assert.match(inhoud, /\ntitel: "Let op: \[\[Jan\]\] \\"km\/uur\\""\n/);
+  assert.match(inhoud, /\n# Let op: \[\[Jan\]\] "km\/uur"\n/);
+});
+
+test("template: een bestaande notitie blijft staan", async () => {
+  const kluis = metTemplate(TEMPLATE, { "3. Taken/✅ Jan.md": "van Remco" });
+  assert.equal(await zetInKluis(maakOpdracht(TAAK, "Jan", NU), kluis), true);
+  assert.equal(kluis.inhoud.get("3. Taken/✅ Jan.md"), "van Remco");
+  assert.ok(kluis.inhoud.has("3. Taken/✅ Jan 1.md"));
+});
+
+test("template: witruimte rond de tags zoals bij Templater", async () => {
+  const kluis = metTemplate('<%* await tp.file.move("a/b") -%>\n1\n\n<%_ "x" _%>\n\n2\n<%- "y" %>\n');
+  assert.equal(await zetInKluis(maakOpdracht(TAAK, "t", NU), kluis), true);
+  assert.equal(kluis.inhoud.get("a/b.md"), "1x2y\n");
+});
+
+test("template dat de app niet aankan of dat er niet is: Obsidian moet het doen", async () => {
+  const kan = '<%* await tp.file.move("a/b") %>';
+  for (const template of [
+    kan + '<% await tp.web.daily_quote() %>', // onderdeel dat er niet is
+    kan + '<% tp.date.now("YYYY-MM-DD", 7) %>', // andere dag
+    kan + '<% tp.date.now("GGGG") %>', // onbekende notatie
+    kan + "<%+ tp.file.title %>",
+    kan + "<%* return; %>",
+    kan + "<% dit is geen code %>",
+    "geen plek opgegeven",
+  ]) {
+    const kluis = metTemplate(template);
+    assert.equal(await zetInKluis(maakOpdracht(TAAK, "x", NU), kluis), false, template);
+    assert.equal(nieuwIn(kluis).length, 0, template);
+  }
+  assert.equal(await zetInKluis(maakOpdracht(TAAK, "x", NU), nepKluis()), false);
+});
+
+test("via Obsidian: alleen stil als het template niets vraagt", () => {
   assert.equal(zonderVragen(maakOpdracht(TAAK, "x", NU)), true);
   assert.equal(zonderVragen(maakOpdracht({ ...TAAK, extra: { vorm: "bit" } }, "x", NU)), true);
   assert.equal(zonderVragen(maakOpdracht({ ...TAAK, extra: undefined }, "x", NU)), false);

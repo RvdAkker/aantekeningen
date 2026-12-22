@@ -78,6 +78,31 @@ final class PaginaTests: XCTestCase {
         XCTAssertEqual(stand, [true, false])
     }
 
+    /// Het template uit de kluis draait in de pagina zelf; Obsidian hoeft niet open.
+    func testTemplateWordtIngevuldZonderObsidian() async throws {
+        let templates = map.appending(path: "Testkluis/x/0.templates")
+        try FileManager.default.createDirectory(at: templates, withIntermediateDirectories: true)
+        try Data("""
+            <%*
+             const titel = decodeURIComponent(app.plugins.plugins["obsidian-advanced-uri"].lastParameters.text)
+             const wie = (await tp.system.suggester((b) => b.basename, app.vault.getMarkdownFiles(), false, "Wie?")).basename
+             titleName = "👤 " + titel
+             await tp.file.rename(titleName)
+             await tp.file.move("personen/" + titleName);
+            -%>
+            ---
+            organisatie: "[[<% wie %>]]"
+            titel: <% titel %>
+            ---
+            # <% titel %>
+            """.utf8).write(to: templates.appending(path: "👤 Persoon.md"))
+        try await start()
+        try await typ("Jan: 50%")
+        try await tik("Persoon")
+        try await wacht("\(melding)?.includes('→ Obsidian')")
+        XCTAssertEqual(inKluis("personen/👤 Jan 50%.md"), "---\norganisatie:\ntitel: \"Jan: 50%\"\n---\n# Jan: 50%")
+    }
+
     func testDagnotitieEnFoutmelding() async throws {
         let notatie = DateFormatter()
         notatie.locale = Locale(identifier: "en_US_POSIX")

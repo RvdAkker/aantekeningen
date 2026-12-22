@@ -6,7 +6,9 @@
 //   { soort: "nieuw", pad, inhoud }             nieuw bestand; bestaat het al, dan met een nummer erachter
 //   { soort: "achteraan", pad, regels }         achteraan een bestaand bestand
 //   { soort: "dagnotitie", kop, regels, nu }    onder een kop in de dagnotitie van "nu"
-//   { soort: "template", template, tekst, extra } Templater-template; kan alleen Obsidian zelf
+//   { soort: "template", template, tekst, extra, nu } nieuw bestand volgens een Templater-template uit de kluis
+
+import { vulTemplate } from "./templater.js";
 
 const enc = encodeURIComponent;
 export const twee = (g) => String(g).padStart(2, "0");
@@ -31,7 +33,7 @@ export function maakOpdracht(actie, tekst, nu = new Date()) {
   switch (actie.soort) {
     case "template":
       if (!actie.template) throw new Error(`"${actie.naam}" mist "template"`);
-      return { soort: "template", template: actie.template, tekst, extra: { ...actie.extra } };
+      return { soort: "template", template: actie.template, tekst, extra: { ...actie.extra }, nu };
     case "dagnotitie":
       if (!actie.kop) throw new Error(`"${actie.naam}" mist "kop"`);
       return { soort: "dagnotitie", kop: actie.kop, regels: opsomming(tekst, `- ${tijd(nu)}: `), nu };
@@ -63,11 +65,8 @@ export function uriVan(o, kluisnaam) {
   const basis = `obsidian://adv-uri?vault=${enc(kluisnaam)}`;
   switch (o.soort) {
     case "template": {
-      // De tekst gaat dubbel gecodeerd mee: Obsidian decodeert één keer, het template de tweede keer.
-      // Zo komen tekens als % en & altijd heel aan.
-      let uri = `${basis}&commandid=${enc("templater-obsidian:create-" + o.template)}&text=${enc(enc(o.tekst))}`;
-      // "bron" vult in de taaktemplates het veld "brontaak"; "snel=ja" slaat daar de vragen over project, tijd en motivatie over.
-      for (const [k, v] of Object.entries({ bron: "aantekeningenapp", ...o.extra })) uri += `&${enc(k)}=${enc(v)}`;
+      let uri = `${basis}&commandid=${enc("templater-obsidian:create-" + o.template)}`;
+      for (const [k, v] of Object.entries(paramsVan(o))) uri += `&${enc(k)}=${enc(v)}`;
       return uri;
     }
     case "dagnotitie":
@@ -78,6 +77,10 @@ export function uriVan(o, kluisnaam) {
       return `${basis}&filepath=${enc(o.pad)}&mode=append&data=${enc(o.regels)}`;
   }
 }
+// Wat een template meekrijgt. De tekst is al gecodeerd en gaat in de URI dus dubbel gecodeerd mee: Obsidian decodeert
+// één keer, het template de tweede keer. Zo komen tekens als % en & altijd heel aan.
+// "bron" vult in de taaktemplates het veld "brontaak"; "snel=ja" slaat daar de vragen over project, tijd en motivatie over.
+const paramsVan = (o) => ({ text: enc(o.tekst), bron: "aantekeningenapp", ...o.extra });
 // Stelt Obsidian hierbij zeker geen vraag? Dan hoeft het op de Mac niet naar voren te komen.
 export const zonderVragen = (o) => o.soort !== "template" || o.extra.snel === "ja" || !!o.extra.vorm;
 
@@ -103,8 +106,26 @@ export async function zetInKluis(o, kluis) {
       const pad = await padDagnotitie(kluis, o.nu);
       return !!pad && wijzig(kluis, pad, (oud) => onderKop(oud, o.kop, o.regels));
     }
-    default:
-      return false;
+    case "template": {
+      const nieuw = await uitTemplate(o, kluis);
+      return !!nieuw && zetInKluis(nieuw, kluis);
+    }
+  }
+}
+// Het template invullen zonder Obsidian; de vragen erin blijven leeg. null = dit template kan alleen Obsidian aan.
+async function uitTemplate(o, kluis) {
+  const bron = await kluis.lees(o.template);
+  if (bron === null) return null;
+  try {
+    const { map, naam, inhoud } = await vulTemplate(bron, {
+      params: paramsVan(o),
+      datum: (notatie) => datumNaam(o.nu, notatie),
+      bestaat: async (pad) => (await kluis.lees(pad)) !== null,
+    });
+    return { soort: "nieuw", pad: `${map}${schoneNaam(naam)}.md`, inhoud };
+  } catch (fout) {
+    console.warn(`${o.template}: ${fout.message}; nu via Obsidian`);
+    return null;
   }
 }
 async function wijzig(kluis, pad, maak) {
@@ -167,9 +188,10 @@ export function datumNaam(d, notatie) {
     YYYY: d.getFullYear(), YY: twee(d.getFullYear() % 100),
     MMMM: naam({ month: "long" }), MM: twee(d.getMonth() + 1), M: d.getMonth() + 1,
     DD: twee(d.getDate()), D: d.getDate(), dddd: naam({ weekday: "long" }),
+    HH: twee(d.getHours()), H: d.getHours(), mm: twee(d.getMinutes()), m: d.getMinutes(), ss: twee(d.getSeconds()),
   };
   let bekend = true;
-  const uit = notatie.trim().replace(/\[([^\]]*)\]|Y+|M+|D+|d+|[A-Za-z]/g, (stuk, letterlijk) => {
+  const uit = notatie.trim().replace(/\[([^\]]*)\]|Y+|M+|D+|d+|H+|m+|s+|[A-Za-z]/g, (stuk, letterlijk) => {
     if (letterlijk !== undefined) return letterlijk;
     if (!(stuk in delen)) bekend = false;
     return delen[stuk];

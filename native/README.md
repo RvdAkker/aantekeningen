@@ -11,10 +11,11 @@ Na het één keer kiezen van de kluismap (Instellingen › Op de achtergrond naa
 | Actie | iPhone en iPad | Mac |
 |---|---|---|
 | 📥 inbox, 💡 📄 6️⃣ 📣 🎁 | rechtstreeks in de kluis | rechtstreeks in de kluis |
-| ❤️ 🟠 ⛔️ dagnotitie | rechtstreeks, als de dagnotitie van vandaag al bestaat; anders opent Obsidian (die maakt hem met het template) | idem, maar Obsidian blijft op de achtergrond |
+| Alle acties met een template (taken, comedy, 👤 📗 🎬 📍 💭 …) | rechtstreeks in de kluis | rechtstreeks in de kluis |
 | 📚 boeken | rechtstreeks in de boeknotitie | rechtstreeks in de boeknotitie |
-| Templates zonder vragen (📞 💬 🐔 ⬇️ 👊 💪 👍 📍 💭, comedy) | Obsidian opent, zoals nu | Obsidian voert het uit zonder naar voren te komen (nog te testen op de Mac) |
-| Templates met vragen (✅ en de rest) | Obsidian opent, zoals nu | Obsidian opent, zoals nu |
+| ❤️ 🟠 ⛔️ dagnotitie | rechtstreeks, als de dagnotitie van vandaag al bestaat; anders opent Obsidian (die maakt hem met het template) | idem, maar Obsidian blijft op de achtergrond (nog te testen op de Mac) |
+
+**Templates.** De app leest het Templater-template uit de kluis en voert het zelf uit (`../templater.js`). Er is dus geen kopie van de opmaak: een wijziging in het template werkt meteen. Vragen uit het template krijgen een leeg antwoord; die velden vul je later in Obsidian in. Gebruikt een template iets wat de app niet kent, of staat het er niet, dan opent Obsidian zoals in de webapp. Let bij een nieuw template op `[…].filter(Boolean).join(" - ")` voor een naam die uit antwoorden bestaat, anders blijven er losse streepjes over.
 
 Lukt het schrijven niet, dan staat de notitie weer in de inbox, met een melding. Een boek dat niet meer in de kluis staat, geeft nu een melding in plaats van een nieuw, leeg bestand.
 
@@ -35,6 +36,7 @@ Met een gratis Apple-account werkt dit ook, maar dan verloopt de app na 7 dagen 
 ## Hoe het in elkaar zit
 
 - `../doorzetten.js`: maakt van een actie een opdracht, en voert die uit als URI of rechtstreeks in de kluis. Zonder scherm, dus los te testen.
+- `../templater.js`: voert een Templater-template uit zonder Obsidian.
 - `brug.js`: staat als eerste in de pagina en geeft app.js `window.aantekeningenApp`. In de webapp bestaat dat niet; zo weet app.js waar hij draait.
 - `Brug.swift`: beantwoordt de pagina (lezen, schrijven, openen, map kiezen, bestand bewaren).
 - `Kluis.swift`: de gekozen map. Wijzigt een bestand alleen als het sinds het lezen niet is veranderd, en laat de aanmaakdatum staan.
@@ -45,12 +47,7 @@ Testen: `node --test` (hoofdmap) voor de webkant. In Xcode ⌘U voor de rest, of
 
 ## Volgende stappen
 
-### 1. Taken en andere templates ook op de iPhone op de achtergrond
-Templater draait alleen in Obsidian. Voorstel: de app zet de opdracht (dezelfde URI als nu) als bestandje in een wachtrijmap in de kluis. Een kleine plugin in Obsidian voert die uit zodra Obsidian draait, en ruimt het bestandje op. De templates blijven dan zoals ze zijn. Laat maar één apparaat de wachtrij verwerken (bijvoorbeeld de Mac), anders komt een taak dubbel.
-
-Niet doen: de templates nabouwen in de app. Dan moet elke wijziging op twee plekken.
-
-### 2. Notities synchroniseren via iCloud
+### 1. Notities synchroniseren via iCloud
 Nog niet gebouwd: iCloud werkt niet met een gratis account, dus het is nu niet te testen. Ontwerp:
 
 - CloudKit met `CKSyncEngine`, privédatabase, één record per notitie. Alleen inbox en prullenmand; boodschappen, boeken en instellingen blijven per apparaat.
@@ -60,7 +57,7 @@ Nog niet gebouwd: iCloud werkt niet met een gratis account, dus het is nu niet t
 - De nieuwste wijziging wint. Is dezelfde notitie op twee apparaten gewijzigd, dan gaat de andere versie naar de prullenmand, niet weg.
 - De notitie waarin je typt, wordt niet onder je handen vervangen.
 
-### 3. Daarna, klein
+### 2. Daarna, klein
 - Leeslijst rechtstreeks uit de kluis lezen; de omweg via het klembord vervalt.
 - Tekstherkenning op het toestel zelf (Vision) in plaats van Tesseract van internet: sneller, offline, en geen script van buiten in een pagina die bij de kluis kan.
 - Deelmenu en widget om vanuit een andere app iets vast te leggen.
