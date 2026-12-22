@@ -135,7 +135,7 @@ final class PaginaTests: XCTestCase {
         #endif
     }
 
-    func testBevestigenEnMapKiezen() async throws {
+    func testVenstersNaElkaar() async throws {
         try await start()
         let open = try toonScherm()
 
@@ -153,11 +153,15 @@ final class PaginaTests: XCTestCase {
         brug.mapGekozen(.success(nil)) // geannuleerd: de eerdere keuze blijft
         try await wacht("document.querySelector('#kluisStatus').textContent === 'Gekozen: Testkluis'")
         try await wachtOp("map kiezen weg") { !open() }
+
+        try await exporteer(open)
     }
 
     func testExporteren() async throws {
         try await start()
-        let open = try toonScherm()
+        try await exporteer(try toonScherm())
+    }
+    private func exporteer(_ open: () -> Bool) async throws {
         try await js("document.querySelector('#btnExporteer').click()")
         try await wachtOp("exporteren") { open() && self.brug.bewaartBestand }
         let bestand = try XCTUnwrap(brug.bestand)
