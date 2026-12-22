@@ -20,13 +20,15 @@ Lukt het schrijven niet, dan staat de notitie weer in de inbox, met een melding.
 
 **Obsidian Sync of iCloud.** De app schrijft in de kluismap op het toestel zelf. Staat de kluis in iCloud, dan gaat het bestand vanzelf door naar de andere apparaten. Met Obsidian Sync gebeurt dat pas als Obsidian op dat toestel open is geweest, want Sync werkt niet op de achtergrond.
 
+**⌘H op de Mac** arceert meteen; "Verberg Aantekeningen" staat daarom niet in het menu.
+
 ## Op je eigen toestel zetten
 
 1. Open `native/Aantekeningen.xcodeproj` in Xcode (16 of nieuwer).
 2. Kies bij *Signing & Capabilities* je eigen team. Zet dat niet in GitHub: de repo is openbaar.
-3. Kies je iPhone (of *My Mac*) en druk op Run.
+3. Kies je iPhone, iPad of *My Mac* en druk op Run. Herhaal dit per apparaat.
 4. In de webapp: Instellingen › Reservekopie › Exporteren. In de nieuwe app: Importeren. Haal de oude app pas weg als alles er staat.
-5. In de nieuwe app: Instellingen › Kluismap kiezen. Op de iPhone staat de kluis in Bestanden, onder *Op mijn iPhone › Obsidian* of *iCloud Drive › Obsidian*.
+5. In de nieuwe app: Instellingen › Kluismap kiezen, op elk apparaat één keer. Op iPhone en iPad staat de kluis in Bestanden, onder *Op mijn iPhone/iPad › Obsidian* of *iCloud Drive › Obsidian*.
 
 Met een gratis Apple-account werkt dit ook, maar dan verloopt de app na 7 dagen en moet hij opnieuw vanuit Xcode worden gezet. Dagelijks gebruik en iCloud vragen het Apple Developer Program (99 dollar per jaar, in Nederland in euro's).
 
