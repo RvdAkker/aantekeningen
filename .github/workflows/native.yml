@@ -14,7 +14,7 @@ defaults:
     working-directory: native
 env:
   TEST: xcodebuild test -project Aantekeningen.xcodeproj -scheme Aantekeningen -derivedDataPath build
-  FILTER: "error:|warning: [^n]|Test Case.*(passed|failed)|Executed|\\*\\*"
+  FILTER: "TIJD|error:|warning: [^n]|Test Case.*(passed|failed)|Executed|\\*\\*"
 jobs:
   mac:
     runs-on: macos-latest
@@ -30,7 +30,7 @@ jobs:
           url=$(sed -n 's/^const TESSERACT = "\(.*\)";/\1/p' boodschappen.js)
           grep -qF "sha384-$(curl -fsSL "$url" | openssl dgst -sha384 -binary | base64)" boodschappen.js
       - name: App op de Mac
-        run: $TEST -destination 'platform=macOS' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- 2>&1 | grep -E "$FILTER"
+        run: $TEST -destination 'platform=macOS' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- 2>&1 | grep -v "Aantekeningen\[" | grep -E "$FILTER"
   simulator:
     runs-on: macos-latest
     timeout-minutes: 30
@@ -45,7 +45,7 @@ jobs:
         run: |
           toestel=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for r,l in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in l if d["name"].startswith("${{ matrix.soort }}")][-1])')
           echo "toestel=$toestel" >> "$GITHUB_ENV"
-          $TEST -destination "id=$toestel" 2>&1 | grep -E "$FILTER"
+          $TEST -destination "id=$toestel" 2>&1 | grep -v "Aantekeningen\[" | grep -E "$FILTER"
       - name: TIJDELIJK schermafdruk
         if: always()
         run: |

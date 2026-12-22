@@ -1,3 +1,4 @@
+import SwiftUI
 import WebKit
 import XCTest
 @testable import Aantekeningen
@@ -114,20 +115,57 @@ final class PaginaTests: XCTestCase {
         try await wacht("document.querySelector('#editor .cm-content').textContent === 'bewaar mij'")
     }
 
-    func testBevestigenEnExporteren() async throws {
+    /// Bevestigen, map kiezen en exporteren: het venster staat echt op het scherm en het antwoord komt terug in de pagina.
+    func testVensters() async throws {
         try await start()
+        let scherm = Scherm(brug: brug)
+        #if os(iOS)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let venster = UIWindow(windowScene: scene)
+        venster.rootViewController = UIHostingController(rootView: scherm)
+        venster.makeKeyAndVisible()
+        let open = { venster.rootViewController?.presentedViewController != nil }
+        #else
+        let venster = NSWindow(contentViewController: NSHostingController(rootView: scherm))
+        venster.isReleasedWhenClosed = false
+        venster.makeKeyAndOrderFront(nil)
+        let open = { venster.attachedSheet != nil }
+        #endif
+        #if os(iOS)
+        defer { venster.isHidden = true }
+        #else
+        defer { venster.close() }
+        #endif
+
         try await js("window.keuze = null; setTimeout(() => { window.keuze = confirm('Zeker weten?') }, 0)")
-        for _ in 0..<50 where !brug.toontVraag { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertEqual(brug.vraag?.tekst, "Zeker weten?")
+        try await wachtOp("vraag") { open() && self.brug.vraag?.tekst == "Zeker weten?" }
         brug.vraag?.antwoord(true)
+        brug.toontVraag = false // doet SwiftUI zelf als je op een knop tikt
         try await wacht("window.keuze === true")
+        try await wachtOp("vraag weg") { !open() }
+
+        try await js("document.querySelector('#btnKluismap').click()")
+        try await wachtOp("map kiezen") { open() && self.brug.kiestMap }
+        brug.kiestMap = false
+        brug.mapGekozen(.success(nil)) // geannuleerd: de eerdere keuze blijft
+        try await wacht("document.querySelector('#kluisStatus').textContent === 'Gekozen: Testkluis'")
+        try await wachtOp("map kiezen weg") { !open() }
 
         try await js("document.querySelector('#btnExporteer').click()")
-        for _ in 0..<50 where !brug.bewaartBestand { try await Task.sleep(for: .milliseconds(100)) }
+        try await wachtOp("exporteren") { open() && self.brug.bewaartBestand }
         let bestand = try XCTUnwrap(brug.bestand)
         XCTAssertTrue(bestand.naam.hasSuffix(".json"))
         XCTAssertTrue(bestand.inhoud.contains("\"reservekopie\""))
+        brug.bewaartBestand = false
         brug.bestandBewaard(.success(true))
         try await wacht("document.querySelector('#kopieMelding').textContent.startsWith('Reservekopie gemaakt')")
+    }
+    private func wachtOp(_ wat: String, regel: UInt = #line, _ voorwaarde: () -> Bool) async throws {
+        let begin = Date()
+        while !voorwaarde() {
+            if Date().timeIntervalSince(begin) > 15 { return XCTFail("Niet gebeurd: \(wat)", line: regel) }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        print("TIJD \(wat): \(Date().timeIntervalSince(begin))")
     }
 }
