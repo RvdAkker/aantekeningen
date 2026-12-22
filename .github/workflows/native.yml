@@ -5,6 +5,9 @@ on:
     paths: ["native/**", "tests/**", "vendor/**", "*.js", "*.html", "*.css", ".github/workflows/native.yml"]
 permissions:
   contents: read
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
 defaults:
   run:
     shell: bash # met pipefail
@@ -21,16 +24,26 @@ jobs:
       - name: Webmodule
         run: node --test
         working-directory: .
+      - name: Tekstherkenning bij de CDN is het verwachte bestand
+        working-directory: .
+        run: |
+          url=$(sed -n 's/^const TESSERACT = "\(.*\)";/\1/p' boodschappen.js)
+          grep -qF "sha384-$(curl -fsSL "$url" | openssl dgst -sha384 -binary | base64)" boodschappen.js
       - name: App op de Mac
         run: $TEST -destination 'platform=macOS' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- 2>&1 | grep -E "$FILTER"
-  iphone:
+  simulator:
     runs-on: macos-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        soort: [iPhone, iPad]
+    name: ${{ matrix.soort }}
     steps:
       - uses: actions/checkout@v4
-      - name: App in de iPhone-simulator
+      - name: App in de simulator
         run: |
-          toestel=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for r,l in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in l if d["name"].startswith("iPhone")][-1])')
+          toestel=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for r,l in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in l if d["name"].startswith("${{ matrix.soort }}")][-1])')
           echo "toestel=$toestel" >> "$GITHUB_ENV"
           $TEST -destination "id=$toestel" 2>&1 | grep -E "$FILTER"
       - name: TIJDELIJK schermafdruk
@@ -39,5 +52,5 @@ jobs:
           xcrun simctl boot $toestel || true; xcrun simctl bootstatus $toestel
           xcrun simctl install $toestel build/Build/Products/Debug-iphonesimulator/Aantekeningen.app
           xcrun simctl launch $toestel io.github.rvdakker.aantekeningen; sleep 12
-          xcrun simctl io $toestel screenshot s.png; sips -s format jpeg -s formatOptions 60 --resampleWidth 500 s.png --out s.jpg
+          xcrun simctl io $toestel screenshot s.png; sips -s format jpeg -s formatOptions 60 --resampleWidth ${{ matrix.soort == 'iPad' && 1000 || 500 }} s.png --out s.jpg
           echo BEGINFOTO; base64 -b 150 -i s.jpg; echo EINDFOTO

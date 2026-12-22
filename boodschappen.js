@@ -32,6 +32,8 @@ const TREFWOORDEN = {
   "Diepvries": "diepvries ijs ijsjes friet patat frites pizza pizzas vissticks bitterballen kroketten frikandellen loempia ijsblokjes",
 };
 const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+// Controlegetal van precies dit bestand: is het bij de CDN gewijzigd, dan laadt het niet. Bij een andere versie opnieuw berekenen.
+const TESSERACT_CONTROLE = "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";
 const UUR = 60 * 60 * 1000;
 
 let toast = () => {};
@@ -934,7 +936,7 @@ let tesseractLaden = null;
 function laadTesseract() {
   if (window.Tesseract) return Promise.resolve(window.Tesseract);
   return (tesseractLaden ??= new Promise((ok, fout) => {
-    const s = el("script", { src: TESSERACT, crossorigin: "anonymous" });
+    const s = el("script", { src: TESSERACT, integrity: TESSERACT_CONTROLE, crossorigin: "anonymous" });
     s.onload = () => ok(window.Tesseract);
     s.onerror = () => { tesseractLaden = null; s.remove(); fout(new Error("laden mislukt")); };
     document.head.append(s);

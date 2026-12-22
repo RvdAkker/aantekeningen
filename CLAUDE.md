@@ -20,12 +20,12 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - ⌘H of ⌘⇧H in de notitie = arceren, ⌘B = vet (`wisselOpmaak("==")` / `wisselOpmaak("**")`): het teken om de selectie (randspaties niet), of weghalen als het er al omheen of in staat; zonder selectie `==|==` of `**|**`; over meerdere regels per regel na het kopje-/lijst-/nummerteken. Alleen ⌘ (Ctrl+H is op de Mac backspace). Of de browser ⌘H aan de pagina geeft, is niet zeker (macOS: app verbergen, iPadOS: beginscherm); ⌘⇧H werkt in Safari en Chrome wel. Op de Mac van Remco werkt ⌘H nadat "Verberg Aantekeningen" in Systeeminstellingen › Toetsenbord › Appsneltoetsen een andere toets kreeg.
 
 ## Echte app (`native/`, in voorbereiding sinds december 2026)
-- Doel van Remco: notities op de achtergrond naar Obsidian sturen, en later notities synchroniseren via iCloud. Uitleg, installatie en vervolgstappen: `native/README.md`.
+- Voor Remco's iPhone, iPads en MacBook. Doel: notities op de achtergrond naar Obsidian sturen, en later notities synchroniseren via iCloud. Uitleg, installatie en vervolgstappen: `native/README.md`.
 - Swift-schil (WKWebView) om dezelfde webbestanden, voor iPhone, iPad en Mac. De webapp blijft bestaan; `window.aantekeningenApp` (`echteApp` in app.js) is er alleen in de echte app.
 - `doorzetten.js` (geen DOM): `maakOpdracht()` → `uriVan()` (Advanced URI) of `zetInKluis()` (rechtstreeks in de kluismap). Een nieuwe soort actie dus hier toevoegen, niet in app.js.
 - In de echte app is een notitie `onderweg` tot hij in de kluis staat; na een afgebroken start komt hij terug in de inbox (`herstelOnderweg()`).
 - Nieuw webbestand: in `BESTANDEN` in sw.js zetten; `native/webbestanden.sh` neemt die lijst over.
-- Testen: `node --test`. GitHub Actions (`native.yml`) bouwt en test de app op de Mac en in de iPhone-simulator bij elke push.
+- Testen: `node --test`. GitHub Actions (`native.yml`) bouwt en test de app op de Mac en in de simulator van iPhone en iPad bij elke push.
 - Repo is openbaar: geen team-ID, e-mailadres of kluisinhoud in `native/`.
 
 ## Acties (`STANDAARD_ACTIES` in app.js, aan te passen via Instellingen)

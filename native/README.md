@@ -39,7 +39,7 @@ Met een gratis Apple-account werkt dit ook, maar dan verloopt de app na 7 dagen 
 - `Opslag.swift`: elke `klad.*`-sleutel ook als bestand in de app. Dat is de baas bij het opstarten, omdat iOS de browseropslag van een app mag wissen.
 - `WebBestanden.swift`, `webbestanden.sh`: de webbestanden in de app; de lijst komt uit `BESTANDEN` in `sw.js`.
 
-Testen: `node --test` (hoofdmap) voor de webkant. In Xcode ⌘U voor de rest. GitHub Actions (`native.yml`) doet beide bij elke push, op de Mac en in de iPhone-simulator.
+Testen: `node --test` (hoofdmap) voor de webkant. In Xcode ⌘U voor de rest. GitHub Actions (`native.yml`) doet beide bij elke push, op de Mac en in de simulator van iPhone en iPad.
 
 ## Volgende stappen
 
