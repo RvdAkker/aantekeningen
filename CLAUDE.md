@@ -5,7 +5,7 @@ De app heette eerst Klad; de lokale map heet daarom nog `~/Projects/klad`.
 Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanced URI doorzet naar de Obsidian-kluis "SecondBrain". Voertaal Nederlands.
 
 ## Opzet
-- Statisch: `index.html`, `style.css`, `app.js` (ES-module), `boodschappen.js` (ES-module, geïmporteerd door app.js), `sw.js` (offline), `manifest.webmanifest`, iconen, `vendor/codemirror.js`. Geen build-stap voor de site; alleen de CodeMirror-bundel wordt apart gemaakt (zie Invoerveld).
+- Statisch: `index.html`, `style.css`, `app.js` (ES-module), `boodschappen.js` en `doorzetten.js` (ES-modules, geïmporteerd door app.js), `sw.js` (offline), `manifest.webmanifest`, iconen, `vendor/codemirror.js`. Geen build-stap voor de site; alleen de CodeMirror-bundel wordt apart gemaakt (zie Invoerveld).
 - Opslag lokaal per apparaat in `localStorage` (sleutels `klad.*`, de oude naam; niet hernoemen, anders zijn bestaande notities weg). Bewust geen synchronisatie.
 - Alleen inbox en prullenmand; prullenmand wordt na 30 dagen geleegd. Doorgezette notities gaan naar de prullenmand (vangnet, met "Ongedaan maken").
 - Na een pauze van `nieuwNaMinuten` (standaard 2) start de app met een lege notitie.
@@ -18,6 +18,15 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - Licht/donker: ronde knop bovenaan het actiepaneel, links van het kruisje (`.kopknoppen`; op breed scherm rechtsboven, want het kruisje is daar weg), zelfde als op het takendashboard (🌙 = nu licht, ☀️ = nu donker). Keuze in `klad.thema` ("licht"/"donker", gewone tekst, geen JSON); zonder keuze volgt de app het systeem. Een inline script in `<head>` zet `data-thema` op `<html>` vóór het tekenen (geen flits); `toonThema()` in app.js doet de rest, ook `meta theme-color`. Donkere kleuren staan in `:root[data-thema="donker"]`, niet in een media query.
 - Sneltoetsen: ⌘[ wisselt het linkerpaneel (inbox en prullenmand), ⌘] het actiepaneel (vanuit 📚 eerst naar de acties). Ook met Ctrl; niet terwijl Instellingen open is. `preventDefault`, anders gaat de browser terug of vooruit.
 - ⌘H of ⌘⇧H in de notitie = arceren, ⌘B = vet (`wisselOpmaak("==")` / `wisselOpmaak("**")`): het teken om de selectie (randspaties niet), of weghalen als het er al omheen of in staat; zonder selectie `==|==` of `**|**`; over meerdere regels per regel na het kopje-/lijst-/nummerteken. Alleen ⌘ (Ctrl+H is op de Mac backspace). Of de browser ⌘H aan de pagina geeft, is niet zeker (macOS: app verbergen, iPadOS: beginscherm); ⌘⇧H werkt in Safari en Chrome wel. Op de Mac van Remco werkt ⌘H nadat "Verberg Aantekeningen" in Systeeminstellingen › Toetsenbord › Appsneltoetsen een andere toets kreeg.
+
+## Echte app (`native/`, in voorbereiding sinds december 2026)
+- Doel van Remco: notities op de achtergrond naar Obsidian sturen, en later notities synchroniseren via iCloud. Uitleg, installatie en vervolgstappen: `native/README.md`.
+- Swift-schil (WKWebView) om dezelfde webbestanden, voor iPhone, iPad en Mac. De webapp blijft bestaan; `window.aantekeningenApp` (`echteApp` in app.js) is er alleen in de echte app.
+- `doorzetten.js` (geen DOM): `maakOpdracht()` → `uriVan()` (Advanced URI) of `zetInKluis()` (rechtstreeks in de kluismap). Een nieuwe soort actie dus hier toevoegen, niet in app.js.
+- In de echte app is een notitie `onderweg` tot hij in de kluis staat; na een afgebroken start komt hij terug in de inbox (`herstelOnderweg()`).
+- Nieuw webbestand: in `BESTANDEN` in sw.js zetten; `native/webbestanden.sh` neemt die lijst over.
+- Testen: `node --test`. GitHub Actions (`native.yml`) bouwt en test de app op de Mac en in de iPhone-simulator bij elke push.
+- Repo is openbaar: geen team-ID, e-mailadres of kluisinhoud in `native/`.
 
 ## Acties (`STANDAARD_ACTIES` in app.js, aan te passen via Instellingen)
 - `template`: `obsidian://adv-uri?vault=…&commandid=templater-obsidian:create-<pad>&text=<2x gecodeerd>` plus `bron=aantekeningenapp` (vult `brontaak` in Taak en Ooit-misschien) en `extra`-parameters (bijv. `context`, `prio` voor taken; `snel: "ja"` slaat in het Taak-template de vragen over project, tijd en motivatie over, gebruikt door alle taakknoppen behalve ✅ Taak; zonder `prio` wordt het 4, zonder `context` geen context). Ook 📍 Locatie gebruikt `snel`: "Naam, Plaats" op regel 1 (of plaats op regel 2), geen vragen naar type en organisatie. 💭 Droom met `snel` vraagt niet naar een persoon. Het template moet in Templater › Template hotkeys staan met "create" aan.

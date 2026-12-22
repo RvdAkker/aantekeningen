@@ -30,11 +30,11 @@ final class Brug: NSObject, ObservableObject {
     private var wachtOpMap: Antwoord?
     private var wachtOpBestand: Antwoord?
 
-    init(opslag: Opslag, kluis: Kluis?, websiteData: WKWebsiteDataStore = .default()) {
+    init(opslag: Opslag, kluis: Kluis?, websiteData: WKWebsiteDataStore? = nil) {
         self.opslag = opslag
         self.kluis = kluis
         let instelling = WKWebViewConfiguration()
-        instelling.websiteDataStore = websiteData
+        instelling.websiteDataStore = websiteData ?? .default()
         var begin: () -> [String: Any] = { [:] }
         instelling.setURLSchemeHandler(
             WebBestanden(map: Bundle.main.resourceURL!.appending(path: "web")) { begin() },

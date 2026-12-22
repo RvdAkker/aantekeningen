@@ -54,7 +54,7 @@ actor Kluis {
     /// nil = het bestand bestaat niet.
     func lees(_ pad: String) throws -> String? {
         let bestand = try plek(pad)
-        return try gecoordineerd({ NSFileCoordinator().coordinate(readingItemAt: bestand, error: $0, byAccessor: $1) }) { url in
+        return try gecoordineerd(bestand) { url in
             guard let data = try Self.inhoud(url) else { return nil }
             guard let tekst = String(data: data, encoding: .utf8) else { throw Fout("\(pad) is geen tekstbestand") }
             return tekst
@@ -67,8 +67,7 @@ actor Kluis {
         if oud == nil {
             try FileManager.default.createDirectory(at: bestand.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
-        let opties: NSFileCoordinator.WritingOptions = oud == nil ? [] : .forMerging
-        return try gecoordineerd({ NSFileCoordinator().coordinate(writingItemAt: bestand, options: opties, error: $0, byAccessor: $1) }) { url in
+        return try gecoordineerd(bestand, schrijven: oud == nil ? [] : .forMerging) { url in
             // Byte voor byte: Swift vindt "é" en "e + accent" gelijk.
             guard try Self.inhoud(url) == oud.map({ Data($0.utf8) }) else { return false }
             // Niet .atomic: dat maakt een nieuw bestand, en dan is de aanmaakdatum weg (Obsidian toont die).
@@ -93,10 +92,15 @@ actor Kluis {
     }
 
     /// NSFileCoordinator geeft fouten via een NSError-verwijzing en het resultaat via een closure; dit maakt er gewoon Swift van.
-    private func gecoordineerd<T>(_ coordineer: (NSErrorPointer, (URL) -> Void) -> Void, _ werk: (URL) throws -> T) throws -> T {
+    /// schrijven nil = lezen.
+    private func gecoordineerd<T>(_ bestand: URL, schrijven: NSFileCoordinator.WritingOptions? = nil, _ werk: (URL) throws -> T) throws -> T {
         var fout: NSError?
         var uitkomst: Result<T, any Error>?
-        coordineer(&fout) { url in uitkomst = Result { try werk(url) } }
+        if let schrijven {
+            NSFileCoordinator().coordinate(writingItemAt: bestand, options: schrijven, error: &fout) { url in uitkomst = Result { try werk(url) } }
+        } else {
+            NSFileCoordinator().coordinate(readingItemAt: bestand, error: &fout) { url in uitkomst = Result { try werk(url) } }
+        }
         guard let uitkomst else { throw fout ?? Fout("de kluismap is niet bereikbaar") }
         return try uitkomst.get()
     }
