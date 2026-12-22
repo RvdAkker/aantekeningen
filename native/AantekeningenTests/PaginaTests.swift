@@ -137,7 +137,8 @@ final class PaginaTests: XCTestCase {
         defer { venster.close() }
         #endif
 
-        try await js("window.keuze = null; setTimeout(() => { window.keuze = confirm('Zeker weten?') }, 0)")
+        // Even later, want confirm() zet de pagina stil: anders krijgt deze aanroep zelf geen antwoord meer.
+        try await js("window.keuze = null; setTimeout(() => { window.keuze = confirm('Zeker weten?') }, 500)")
         try await wachtOp("vraag") { open() && self.brug.vraag?.tekst == "Zeker weten?" }
         brug.vraag?.antwoord(true)
         brug.toontVraag = false // doet SwiftUI zelf als je op een knop tikt

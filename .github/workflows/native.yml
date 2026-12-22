@@ -1,26 +1,24 @@
 # Bouwt en test de echte app (native/) op een Mac van GitHub. Er wordt niets gepubliceerd of ondertekend.
+# Alles in één job: Macs zijn bij GitHub schaars, dus liever één keer wachten dan drie keer.
 name: native
 on:
   push:
-    paths: ["native/**", "tests/**", "vendor/**", "*.js", "*.html", "*.css", ".github/workflows/native.yml"]
+    paths: ["native/**", "!native/**.md", "tests/**", "vendor/**", "*.js", "*.html", "*.css", ".github/workflows/native.yml"]
 permissions:
   contents: read
 concurrency:
   group: native-${{ github.ref }}
   cancel-in-progress: true
-defaults:
-  run:
-    shell: bash # met pipefail
-    working-directory: native
-env:
-  TEST: xcodebuild test -project Aantekeningen.xcodeproj -scheme Aantekeningen -derivedDataPath build
-  FILTER: "TIJD|error:|warning: [^n]|Test Case.*(passed|failed)|Executed|\\*\\*"
 jobs:
-  mac:
+  test:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash # met pipefail
+        working-directory: native
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Webmodule
         run: node --test
         working-directory: .
@@ -29,28 +27,14 @@ jobs:
         run: |
           url=$(sed -n 's/^const TESSERACT = "\(.*\)";/\1/p' boodschappen.js)
           grep -qF "sha384-$(curl -fsSL "$url" | openssl dgst -sha384 -binary | base64)" boodschappen.js
-      - name: App op de Mac
-        run: $TEST -destination 'platform=macOS' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- 2>&1 | grep -v "Aantekeningen\[" | grep -E "$FILTER"
-  simulator:
-    runs-on: macos-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        soort: [iPhone, iPad]
-    name: ${{ matrix.soort }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: App in de simulator
-        run: |
-          toestel=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for r,l in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in l if d["name"].startswith("${{ matrix.soort }}")][-1])')
-          echo "toestel=$toestel" >> "$GITHUB_ENV"
-          $TEST -destination "id=$toestel" 2>&1 | grep -v "Aantekeningen\[" | grep -E "$FILTER"
-      - name: TIJDELIJK schermafdruk
+      - name: Mac
+        timeout-minutes: 12
+        run: ./test.sh 'platform=macOS' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
+      - name: iPhone
         if: always()
-        run: |
-          xcrun simctl boot $toestel || true; xcrun simctl bootstatus $toestel
-          xcrun simctl install $toestel build/Build/Products/Debug-iphonesimulator/Aantekeningen.app
-          xcrun simctl launch $toestel io.github.rvdakker.aantekeningen; sleep 12
-          xcrun simctl io $toestel screenshot s.png; sips -s format jpeg -s formatOptions 60 --resampleWidth ${{ matrix.soort == 'iPad' && 1000 || 500 }} s.png --out s.jpg
-          echo BEGINFOTO; base64 -b 150 -i s.jpg; echo EINDFOTO
+        timeout-minutes: 12
+        run: ./test.sh "id=$(./simulator.sh iPhone)"
+      - name: iPad
+        if: always()
+        timeout-minutes: 12
+        run: ./test.sh "id=$(./simulator.sh iPad)"
