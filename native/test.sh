@@ -7,4 +7,4 @@ xcodebuild test -project Aantekeningen.xcodeproj -scheme Aantekeningen -derivedD
   -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 60 \
   -destination "$@" 2>&1 |
   grep --line-buffered -vE 'Aantekeningen\[|not stripping|Metadata extraction skipped' |
-  grep --line-buffered -E 'error:|warning:|Test Case|TIJD|Executed|\*\*|exceeded'
+  grep --line-buffered -E 'error:|warning:|Test Case|Executed|\*\*|exceeded'

@@ -115,27 +115,29 @@ final class PaginaTests: XCTestCase {
         try await wacht("document.querySelector('#editor .cm-content').textContent === 'bewaar mij'")
     }
 
-    /// Bevestigen, map kiezen en exporteren: het venster staat echt op het scherm en het antwoord komt terug in de pagina.
-    func testVensters() async throws {
-        try await start()
+    /// De app in een echt venster. Geeft terug of er een venster (vraag, map kiezen, bewaren) overheen ligt.
+    private func toonScherm() throws -> () -> Bool {
         let scherm = Scherm(brug: brug)
         #if os(iOS)
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let venster = UIWindow(windowScene: scene)
         venster.rootViewController = UIHostingController(rootView: scherm)
         venster.makeKeyAndVisible()
-        let open = { venster.rootViewController?.presentedViewController != nil }
+        addTeardownBlock { @MainActor in venster.isHidden = true }
+        return { venster.rootViewController?.presentedViewController != nil }
         #else
         let venster = NSWindow(contentViewController: NSHostingController(rootView: scherm))
         venster.isReleasedWhenClosed = false
         venster.makeKeyAndOrderFront(nil)
-        let open = { venster.attachedSheet != nil }
+        addTeardownBlock { @MainActor in venster.close() }
+        // Map kiezen en bewaren kunnen aan het venster vastzitten of los staan
+        return { venster.attachedSheet != nil || NSApp.windows.contains { $0 is NSSavePanel && $0.isVisible } }
         #endif
-        #if os(iOS)
-        defer { venster.isHidden = true }
-        #else
-        defer { venster.close() }
-        #endif
+    }
+
+    func testBevestigenEnMapKiezen() async throws {
+        try await start()
+        let open = try toonScherm()
 
         // Even later, want confirm() zet de pagina stil: anders krijgt deze aanroep zelf geen antwoord meer.
         try await js("window.keuze = null; setTimeout(() => { window.keuze = confirm('Zeker weten?') }, 500)")
@@ -151,7 +153,11 @@ final class PaginaTests: XCTestCase {
         brug.mapGekozen(.success(nil)) // geannuleerd: de eerdere keuze blijft
         try await wacht("document.querySelector('#kluisStatus').textContent === 'Gekozen: Testkluis'")
         try await wachtOp("map kiezen weg") { !open() }
+    }
 
+    func testExporteren() async throws {
+        try await start()
+        let open = try toonScherm()
         try await js("document.querySelector('#btnExporteer').click()")
         try await wachtOp("exporteren") { open() && self.brug.bewaartBestand }
         let bestand = try XCTUnwrap(brug.bestand)
@@ -161,12 +167,18 @@ final class PaginaTests: XCTestCase {
         brug.bestandBewaard(.success(true))
         try await wacht("document.querySelector('#kopieMelding').textContent.startsWith('Reservekopie gemaakt')")
     }
+
     private func wachtOp(_ wat: String, regel: UInt = #line, _ voorwaarde: () -> Bool) async throws {
         let begin = Date()
         while !voorwaarde() {
-            if Date().timeIntervalSince(begin) > 15 { return XCTFail("Niet gebeurd: \(wat)", line: regel) }
+            if Date().timeIntervalSince(begin) > 15 {
+                var stand = "map \(brug.kiestMap), bewaart \(brug.bewaartBestand), bestand \(brug.bestand != nil), vraag \(brug.toontVraag)"
+                #if os(macOS)
+                stand += ", vensters: " + NSApp.windows.map { "\(type(of: $0)) zichtbaar=\($0.isVisible) blad=\($0.isSheet)" }.joined(separator: " | ")
+                #endif
+                return XCTFail("Niet gebeurd: \(wat) (\(stand))", line: regel)
+            }
             try await Task.sleep(for: .milliseconds(50))
         }
-        print("TIJD \(wat): \(Date().timeIntervalSince(begin))")
     }
 }

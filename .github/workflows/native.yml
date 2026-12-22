@@ -31,10 +31,8 @@ jobs:
         timeout-minutes: 12
         run: ./test.sh 'platform=macOS' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
       - name: iPhone
-        if: always()
         timeout-minutes: 12
         run: ./test.sh "id=$(./simulator.sh iPhone)"
       - name: iPad
-        if: always()
         timeout-minutes: 12
         run: ./test.sh "id=$(./simulator.sh iPad)"
