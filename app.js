@@ -5,6 +5,8 @@ import {
 } from "./vendor/codemirror.js";
 // Boodschappenlijst: eigen scherm in een eigen bestand (🛒 in de balk).
 import { startBoodschappen, boodschappenOpen, sluitBoodschappen, zetOpBoodschappenlijst } from "./boodschappen.js";
+// Van notitie naar Obsidian: opdracht maken, en die als URI of rechtstreeks in de kluis (eigen bestand, zonder scherm).
+import { maakOpdracht, opdrachtAchteraan, uriVan, zetInKluis, zonderVragen, tijd, twee, stempel } from "./doorzetten.js";
 
 // Aantekeningen — tijdelijke inbox die notities via Advanced URI doorzet naar Obsidian.
 // Alles blijft lokaal in deze browser (localStorage); er is bewust geen synchronisatie.
@@ -24,6 +26,9 @@ const SLEUTEL = {
 };
 const DAG = 24 * 60 * 60 * 1000;
 const BEWAARDAGEN = 30;
+
+// De brug naar de echte app (native/brug.js); in de webapp bestaat hij niet.
+const echteApp = window.aantekeningenApp ?? null;
 
 // ── Standaardacties ────────────────────────────────────────────
 // template   → Templater-commando "Create <template>" (Templater-instellingen › Template hotkeys);
@@ -314,76 +319,28 @@ function nieuwNaPauze(sinds) {
 }
 
 // ── Acties naar Obsidian ───────────────────────────────────────
-const enc = encodeURIComponent;
-const twee = (g) => String(g).padStart(2, "0");
-const tijd = (d) => `${twee(d.getHours())}:${twee(d.getMinutes())}`;
-const stempel = (d) => `${d.getFullYear()}-${twee(d.getMonth() + 1)}-${twee(d.getDate())}, ${tijd(d)}:${twee(d.getSeconds())}`;
-// Bestandsnaam = eerste regel zonder tekens die Obsidian of iOS niet toestaan, maximaal 200 bytes.
-function schoneNaam(s) {
-  let naam = s.replace(/^#+\s*/, "").replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim();
-  const bytes = new TextEncoder();
-  while (bytes.encode(naam).length > 200) naam = [...naam].slice(0, -1).join("").trim();
-  return naam;
-}
-
-// Opsommingsteken aan het begin van een regel weg; dagnotitie en boeken zetten er zelf "- " voor.
-const zonderTeken = (regel) => regel.trim().replace(/^[-*+•](\s+|$)/, "").trim();
-
-function bouwUri(actie, tekst) {
-  const basis = `obsidian://adv-uri?vault=${enc(instellingen.kluis)}`;
-  const nu = new Date();
-  switch (actie.soort) {
-    case "template": {
-      if (!actie.template) throw new Error(`"${actie.naam}" mist "template"`);
-      // De tekst gaat dubbel gecodeerd mee: Obsidian decodeert één keer, het template de tweede keer.
-      // Zo komen tekens als % en & altijd heel aan.
-      let uri = `${basis}&commandid=${enc("templater-obsidian:create-" + actie.template)}&text=${enc(enc(tekst))}`;
-      // "bron" vult in de taaktemplates het veld "brontaak"; "snel=ja" slaat daar de vragen over project, tijd en motivatie over.
-      for (const [k, v] of Object.entries({ bron: "aantekeningenapp", ...actie.extra })) uri += `&${enc(k)}=${enc(v)}`;
-      return uri;
-    }
-    case "dagnotitie": {
-      if (!actie.kop) throw new Error(`"${actie.naam}" mist "kop"`);
-      const regels = tekst.split("\n").map(zonderTeken).filter(Boolean).map((r) => `- ${tijd(nu)}: ${r}`).join("\n");
-      return `${basis}&daily=true&heading=${enc(actie.kop)}&mode=append&data=${enc(regels)}`;
-    }
-    case "notitie": {
-      const [eerste, ...rest] = tekst.split("\n");
-      const naam = schoneNaam(eerste) || `Aantekening ${stempel(nu).replace(/[,:]/g, "")}`;
-      const map = (actie.map || "").replace(/^\/+|\/+$/g, "");
-      const pad = `${map ? map + "/" : ""}${actie.voorvoegsel || ""}${naam}.md`;
-      const links = [].concat(actie.link || []).map((l) => `[[${l}]]`).join(" ");
-      const delen = [
-        `---\naangemaakt: ${stempel(nu)}\naangepast: ${stempel(nu)}\nstatus: aangemaakt\n---\n# ${eerste.trim()}`,
-        rest.join("\n").trim(),
-        links,
-      ];
-      const inhoud = delen.filter(Boolean).join("\n\n") + "\n";
-      return `${basis}&filepath=${enc(pad)}&data=${enc(inhoud)}&mode=new`;
-    }
-    default:
-      throw new Error(`onbekende soort "${actie.soort}" bij "${actie.naam}"`);
-  }
-}
-
 function openUri(uri) {
   window.location.href = uri;
 }
+// In de echte app: lezen en schrijven in de gekozen kluismap (native/Aantekeningen/Kluis.swift).
+const kluismap = {
+  lees: (pad) => echteApp.roep("lees", { pad }),
+  schrijf: (pad, tekst, oud) => echteApp.roep("schrijf", { pad, tekst, oud }),
+};
 
 function voerUit(actie) {
   const n = huidige();
   const tekst = n.tekst.trim();
   if (!tekst) return toast("De notitie is leeg");
-  let uri;
+  let opdracht;
   try {
-    uri = bouwUri(actie, tekst);
+    opdracht = maakOpdracht(actie, tekst);
   } catch (e) {
     return toast("Actie klopt niet: " + e.message);
   }
-  verstuur(n, uri, `${actie.icoon || ""} ${actie.naam} → Obsidian`.trim());
+  verstuur(n, opdracht, `${actie.icoon || ""} ${actie.naam} → Obsidian`.trim());
 }
 
-// Doorgezet = naar de prullenmand; daar ligt de notitie nog 30 dagen als vangnet.
 // Snelmenu 🛒: de notitie op de boodschappenlijst (elke regel een artikel); de notitie gaat naar de prullenmand.
 // "Ongedaan maken" zet de lijst terug en haalt de notitie terug.
 function naarBoodschappen() {
@@ -400,14 +357,43 @@ function naarBoodschappen() {
   toast(erbij ? `🛒 ${erbij} ${erbij === 1 ? "artikel" : "artikelen"} op de lijst` : "🛒 Stond al op de lijst",
     "Ongedaan maken", () => { herstel(); terugzetten(id); }, 4000);
 }
-function verstuur(n, uri, melding) {
+// Doorgezet = naar de prullenmand; daar ligt de notitie nog 30 dagen als vangnet.
+function verstuur(n, opdracht, melding) {
   const id = n.id;
   n.verwijderd = Date.now();
+  if (echteApp) n.onderweg = true;
   maakNieuw();
   wissel(huidigId);
   if (smal()) sluitPanelen();
-  openUri(uri);
-  toast(melding, "Ongedaan maken", () => terugzetten(id));
+  const klaar = () => toast(melding, "Ongedaan maken", () => terugzetten(id));
+  if (echteApp) return verstuurInApp(n, opdracht, klaar);
+  openUri(uriVan(opdracht, instellingen.kluis));
+  klaar();
+}
+// In de echte app: op de achtergrond in de kluis als dat kan, anders alsnog via Obsidian. Lukt het niet, dan komt
+// de notitie terug in de inbox. "onderweg" blijft staan als iOS de app tijdens het schrijven afsluit; zie herstelOnderweg().
+async function verstuurInApp(n, opdracht, klaar) {
+  const aangekomen = () => { delete n.onderweg; bewaar(); };
+  try {
+    if (echteApp.kluis && await zetInKluis(opdracht, kluismap)) aangekomen();
+    else {
+      aangekomen(); // vóór het openen: daarna staat Obsidian voor en kan iOS deze app afsluiten
+      await echteApp.roep("open", { uri: uriVan(opdracht, instellingen.kluis), stil: zonderVragen(opdracht) });
+    }
+    klaar();
+  } catch (fout) {
+    delete n.onderweg;
+    n.verwijderd = null;
+    if (isLeeg(huidige())) wissel(n.id); // al aan iets nieuws begonnen? Dan alleen terug in de inbox
+    else { bewaar(); ververs(); }
+    toast(`Niet doorgezet: ${fout.message}`, "", null, 7000);
+  }
+}
+// Notities waarvan niet zeker is of ze zijn aangekomen: terug in de inbox (liever dubbel dan kwijt).
+function herstelOnderweg() {
+  const lijst = notities.filter((n) => n.onderweg);
+  for (const n of lijst) { delete n.onderweg; n.verwijderd = null; }
+  return lijst.length;
 }
 
 // ── Boeken ─────────────────────────────────────────────────────
@@ -417,9 +403,7 @@ function voegToeAan(item) {
   const n = huidige();
   const tekst = n.tekst.trim();
   if (!tekst) return toast("De notitie is leeg");
-  const regels = tekst.split("\n").map(zonderTeken).filter(Boolean).map((r) => "- " + r).join("\n");
-  const uri = `obsidian://adv-uri?vault=${enc(instellingen.kluis)}&filepath=${enc(item.pad)}&mode=append&data=${enc(regels)}`;
-  verstuur(n, uri, `Toegevoegd aan ${item.naam}`);
+  verstuur(n, opdrachtAchteraan(item.pad, tekst), `Toegevoegd aan ${item.naam}`);
 }
 
 // De eigen volgorde staat los van de lijst (klad.boekvolgorde, op pad), zodat hij blijft
@@ -817,7 +801,7 @@ function controleerActies(acties) {
   if (!Array.isArray(acties)) throw new Error("De acties moeten een lijst zijn: [ … ]");
   acties.forEach((a, i) => {
     if (!a || typeof a !== "object" || !a.naam) throw new Error(`Actie ${i + 1} mist een "naam"`);
-    bouwUri(a, "Test\nregel");
+    maakOpdracht(a, "Test\nregel");
   });
 }
 
@@ -887,15 +871,23 @@ async function exporteer() {
   const nu = new Date();
   const naam = `aantekeningen-${stempel(nu).slice(0, 10)}-${twee(nu.getHours())}${twee(nu.getMinutes())}.json`;
   const inhoud = JSON.stringify({ aantekeningen: "reservekopie", versie: 1, gemaakt: nu.toISOString(), opslag });
-  const bestand = new File([inhoud], naam, { type: "application/json" });
   const klaar = `Reservekopie gemaakt: ${telNotities(notities)}.`;
+  const afgebroken = "Exporteren afgebroken; er is geen reservekopie bewaard.";
+  if (echteApp) {
+    try {
+      return meldKopie(await echteApp.roep("bewaarBestand", { naam, inhoud }) ? klaar : afgebroken);
+    } catch (fout) {
+      return meldKopie(`Exporteren lukt niet: ${fout.message}`, true);
+    }
+  }
+  const bestand = new File([inhoud], naam, { type: "application/json" });
   // iPhone en iPad: deelmenu ("Bewaar in Bestanden"). Op de Mac heeft dat menu geen bewaarknop: daar downloaden.
   if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [bestand] })) {
     try {
       await navigator.share({ files: [bestand] });
       return meldKopie(klaar);
     } catch (fout) {
-      if (fout.name === "AbortError") return meldKopie("Exporteren afgebroken; er is geen reservekopie bewaard.");
+      if (fout.name === "AbortError") return meldKopie(afgebroken);
     }
   }
   const a = el("a", { href: URL.createObjectURL(bestand), download: naam });
@@ -959,6 +951,25 @@ $("#importBestand").addEventListener("change", (e) => {
   if (bestand) importeer(bestand);
 });
 
+// ── Kluismap (alleen in de echte app) ──────────────────────────
+// Eén keer de map van de kluis kiezen; daarna schrijft de app daar rechtstreeks in, zonder Obsidian te openen.
+function toonKluismap(tekst, fout = false) {
+  $("#kluisStatus").textContent = tekst ?? (echteApp.kluis ? `Gekozen: ${echteApp.kluis}` : "Nog geen map gekozen: elke actie opent Obsidian.");
+  $("#kluisStatus").classList.toggle("fout", fout);
+}
+if (echteApp) {
+  $("#kluismap").hidden = false;
+  toonKluismap();
+  $("#btnKluismap").addEventListener("click", async () => {
+    try {
+      echteApp.kluis = (await echteApp.roep("kiesKluis")) ?? echteApp.kluis; // null = geannuleerd
+      toonKluismap();
+    } catch (fout) {
+      toonKluismap(fout.message, true);
+    }
+  });
+}
+
 // ── Opsommingen ────────────────────────────────────────────────
 // Na Enter op een regel met "- ", "* ", "+ ", "• ", "1. " of "1) " (ook met "[ ] ") komt hetzelfde
 // teken of het volgende nummer op de nieuwe regel. Enter op een leeg item haalt het teken weg.
@@ -1018,7 +1029,7 @@ function vervolgLijst(v) {
 $("#btnLijst").addEventListener("click", () => wisselPaneel("lijst"));
 $("#btnActies").addEventListener("click", () => wisselRechts("acties"));
 $("#btnVerversLeeslijst").addEventListener("click", () =>
-  openUri(`obsidian://adv-uri?vault=${enc(instellingen.kluis)}&filepath=${enc(LEESLIJST_NOTITIE)}`));
+  openUri(`obsidian://adv-uri?vault=${encodeURIComponent(instellingen.kluis)}&filepath=${encodeURIComponent(LEESLIJST_NOTITIE)}`));
 $("#btnPlakLeeslijst").addEventListener("click", plakLeeslijst);
 $("#btnNieuw").addEventListener("click", nieuweNotitie);
 // Plakken: klembordtekst op de cursorplek, of op een nieuwe regel achteraan.
@@ -1155,6 +1166,7 @@ function cursorInNotitie({ naarEinde = false } = {}) {
 }
 
 // ── Start ──────────────────────────────────────────────────────
+const hersteld = herstelOnderweg();
 opruimen();
 nieuwNaPauze(null);
 toonHuidige();
@@ -1171,6 +1183,7 @@ if (sessionStorage.getItem("teruggezet")) {
   sessionStorage.removeItem("teruggezet");
   toast(`Reservekopie teruggezet: ${telNotities(notities)}`);
 }
+if (hersteld) toast(`${hersteld === 1 ? "1 notitie was" : `${hersteld} notities waren`} nog niet zeker doorgezet en ${hersteld === 1 ? "staat" : "staan"} weer in de inbox`, "", null, 7000);
 navigator.storage?.persist?.().catch(() => {});
 if ("serviceWorker" in navigator && /^https:|^http:\/\/localhost/.test(location.href)) {
   // Is er een nieuwe versie geïnstalleerd, dan één keer herladen zodat je die meteen ziet.

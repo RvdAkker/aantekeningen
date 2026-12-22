@@ -1,0 +1,133 @@
+import WebKit
+import XCTest
+@testable import Aantekeningen
+
+/// De echte webpagina in een echte WKWebView, met een kluis en opslag in een tijdelijke map.
+@MainActor
+final class PaginaTests: XCTestCase {
+    private var map: URL!
+    private var opslag: Opslag!
+    private var brug: Brug!
+
+    override func setUp() async throws {
+        map = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        opslag = Opslag(map: map.appending(path: "opslag"))
+        try FileManager.default.createDirectory(at: map.appending(path: "Testkluis"), withIntermediateDirectories: true)
+    }
+    override func tearDown() async throws {
+        brug = nil
+        try FileManager.default.removeItem(at: map)
+    }
+
+    private func start(metKluis: Bool = true) async throws {
+        brug = Brug(opslag: opslag, kluis: metKluis ? Kluis(map: map.appending(path: "Testkluis")) : nil, websiteData: .nonPersistent())
+        try await wacht("document.readyState === 'complete' && document.querySelector('#acties')?.children.length > 0")
+    }
+    @discardableResult
+    private func js(_ code: String) async throws -> Any? {
+        try await brug.web.callAsyncJavaScript(code, arguments: [:], in: nil, contentWorld: .page)
+    }
+    private func wacht(_ voorwaarde: String, regel: UInt = #line) async throws {
+        for _ in 0..<150 {
+            if let ja = try? await js("return !!(\(voorwaarde))") as? Bool, ja { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTFail("Niet gebeurd: \(voorwaarde)", line: regel)
+    }
+    /// Typen in CodeMirror (via de invoer die de browser zelf ook gebruikt).
+    private func typ(_ tekst: String) async throws {
+        _ = try await brug.web.callAsyncJavaScript("""
+            const veld = document.querySelector("#editor .cm-content");
+            veld.focus();
+            const plak = new DataTransfer();
+            plak.setData("text/plain", tekst);
+            veld.dispatchEvent(new ClipboardEvent("paste", { clipboardData: plak, bubbles: true, cancelable: true }));
+            """, arguments: ["tekst": tekst], in: nil, contentWorld: .page)
+        try await wacht("document.querySelector('#editor .cm-content').textContent.length > 0")
+    }
+    private func tik(_ actie: String) async throws {
+        try await js("document.querySelector(`#acties [title=\"\(actie)\"]`).click()")
+    }
+    private var melding: String { "document.querySelector('#toast:not([hidden]) span')?.textContent" }
+    private func inKluis(_ pad: String) -> String? {
+        try? String(contentsOf: map.appending(path: "Testkluis/\(pad)"), encoding: .utf8)
+    }
+
+    func testPaginaLaadtMetBrug() async throws {
+        try await start()
+        let veilig = try await js("return isSecureContext && !!navigator.clipboard?.readText") as? Bool
+        XCTAssertEqual(veilig, true, "zonder beveiligde context werkt plakken niet")
+        try await wacht("!document.querySelector('#kluismap').hidden")
+        let status = try await js("return document.querySelector('#kluisStatus').textContent") as? String
+        XCTAssertEqual(status, "Gekozen: Testkluis")
+    }
+
+    func testNieuweNotitieGaatOpDeAchtergrondDeKluisIn() async throws {
+        try await start()
+        try await typ("Mijn idee\nmet uitleg")
+        try await tik("Inbox (+)")
+        try await wacht("\(melding)?.includes('→ Obsidian')")
+        let tekst = try XCTUnwrap(inKluis("+/Mijn idee.md"))
+        XCTAssertTrue(tekst.hasSuffix("# Mijn idee\n\nmet uitleg\n"), tekst)
+        // De notitie ligt in de prullenmand en is niet meer onderweg
+        let stand = try await js("const n = JSON.parse(localStorage['klad.notities']).find((x) => x.tekst.startsWith('Mijn')); return [!!n.verwijderd, 'onderweg' in n]") as? [Bool]
+        XCTAssertEqual(stand, [true, false])
+    }
+
+    func testDagnotitieEnFoutmelding() async throws {
+        let notatie = DateFormatter()
+        notatie.locale = Locale(identifier: "en_US_POSIX")
+        notatie.dateFormat = "yyyy-MM-dd"
+        let naam = notatie.string(from: Date())
+        try FileManager.default.createDirectory(at: map.appending(path: "Testkluis/.obsidian"), withIntermediateDirectories: true)
+        try Data(#"{"folder":"dagen"}"#.utf8).write(to: map.appending(path: "Testkluis/.obsidian/daily-notes.json"))
+        try FileManager.default.createDirectory(at: map.appending(path: "Testkluis/dagen"), withIntermediateDirectories: true)
+        try Data("## LOG\n\n## Reflecties\n".utf8).write(to: map.appending(path: "Testkluis/dagen/\(naam).md"))
+
+        try await start()
+        try await typ("gebeld")
+        try await tik("Aantekening")
+        try await wacht("\(melding)?.includes('→ Obsidian')")
+        let tekst = try XCTUnwrap(inKluis("dagen/\(naam).md"))
+        XCTAssertNotNil(tekst.wholeMatch(of: /## LOG\n- \d\d:\d\d: gebeld\n\n## Reflecties\n/), tekst)
+
+        // De kop "Vandaag ben ik dankbaar voor" ontbreekt: melding, en de notitie staat er gewoon weer
+        try await typ("koffie")
+        try await tik("Dankbaar")
+        try await wacht("\(melding)?.startsWith('Niet doorgezet')")
+        try await wacht("document.querySelector('#editor .cm-content').textContent === 'koffie'")
+    }
+
+    func testOpslagOverleeftHerladenEnEenLegeBrowseropslag() async throws {
+        try await start()
+        try await typ("bewaar mij")
+        try await wacht("(localStorage['klad.notities'] || '').includes('bewaar mij')")
+        XCTAssertTrue(opslag.alles()["klad.notities"]?.contains("bewaar mij") == true)
+
+        // Herladen: de nieuwste stand, niet die van het opstarten
+        try await js("window.oud = true; localStorage.setItem('klad.thema', 'donker'); location.reload()")
+        try await wacht("!window.oud && document.readyState === 'complete' && document.documentElement.dataset.thema === 'donker'")
+        try await wacht("document.querySelector('#editor .cm-content').textContent === 'bewaar mij'")
+
+        // Een nieuwe WKWebView met lege browseropslag, zoals na het wissen door iOS
+        try await start()
+        try await wacht("document.querySelector('#editor .cm-content').textContent === 'bewaar mij'")
+    }
+
+    func testBevestigenEnExporteren() async throws {
+        try await start()
+        try await js("window.keuze = null; setTimeout(() => { window.keuze = confirm('Zeker weten?') }, 0)")
+        for _ in 0..<50 where !brug.toontVraag { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(brug.vraag?.tekst, "Zeker weten?")
+        brug.vraag?.antwoord(true)
+        try await wacht("window.keuze === true")
+
+        try await js("document.querySelector('#btnExporteer').click()")
+        for _ in 0..<50 where !brug.bewaartBestand { try await Task.sleep(for: .milliseconds(100)) }
+        let bestand = try XCTUnwrap(brug.bestand)
+        XCTAssertTrue(bestand.naam.hasSuffix(".json"))
+        XCTAssertTrue(bestand.inhoud.contains("\"reservekopie\""))
+        brug.bestandBewaard(.success(true))
+        try await wacht("document.querySelector('#kopieMelding').textContent.startsWith('Reservekopie gemaakt')")
+    }
+}

@@ -1,0 +1,24 @@
+# Bouwt en test de echte app (native/) op een Mac van GitHub. Er wordt niets gepubliceerd of ondertekend.
+name: native
+on:
+  push:
+    paths: ["native/**", "tests/**", "*.js", "*.html", "*.css", ".github/workflows/native.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Webmodule
+        run: node --test
+      - name: Mac
+        working-directory: native
+        run: xcodebuild test -project Aantekeningen.xcodeproj -scheme Aantekeningen -destination 'platform=macOS' -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|warning:|Test Case|Executed|\*\*|XCTAssert" ; exit ${PIPESTATUS[0]}
+      - name: iPhone (simulator)
+        if: always()
+        working-directory: native
+        run: |
+          toestel=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for r,l in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in l if d["name"].startswith("iPhone")][-1])')
+          xcodebuild test -project Aantekeningen.xcodeproj -scheme Aantekeningen -destination "id=$toestel" -derivedDataPath build 2>&1 | grep -E "error:|warning:|Test Case|Executed|\*\*|XCTAssert" ; exit ${PIPESTATUS[0]}

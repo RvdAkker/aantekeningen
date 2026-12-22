@@ -130,6 +130,15 @@
         <button type="button" id="btnSnelNiets" class="link">Alles uit</button>
       </div>
     </fieldset>
+    <!-- Alleen zichtbaar in de echte app (app.js) -->
+    <fieldset id="kluismap" class="keuze" hidden>
+      <legend>Op de achtergrond naar Obsidian</legend>
+      <p class="hint">Kies één keer de map van je kluis. Daarna gaan nieuwe notities, de dagnotitie en boeken rechtstreeks de kluis in, zonder dat Obsidian opent. Acties met een template openen Obsidian nog wel.</p>
+      <div class="knoppen">
+        <button type="button" id="btnKluismap" class="knop rand">Kluismap kiezen</button>
+      </div>
+      <p id="kluisStatus" class="hint" role="status"></p>
+    </fieldset>
     <fieldset id="reservekopie" class="keuze">
       <legend>Reservekopie</legend>
       <p class="hint">Alles staat alleen in deze app op dit apparaat. Exporteren maakt één bestand met je notities, prullenmand, boodschappenlijst, sjabloon, boeken en instellingen. Importeren zet zo'n bestand terug en vervangt alles wat hier staat.</p>

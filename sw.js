@@ -1,6 +1,6 @@
 // Service worker: houdt Aantekeningen offline bruikbaar. Verhoog VERSIE na elke wijziging.
-const VERSIE = "aantekeningen-v49";
-const BESTANDEN = ["./", "index.html", "style.css", "app.js", "boodschappen.js", "vendor/codemirror.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
+const VERSIE = "aantekeningen-v50";
+const BESTANDEN = ["./", "index.html", "style.css", "app.js", "boodschappen.js", "doorzetten.js", "vendor/codemirror.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
   // cache: "reload" → altijd vers van de server, nooit uit de browsercache
