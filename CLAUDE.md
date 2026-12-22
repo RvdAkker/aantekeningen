@@ -53,6 +53,13 @@ Web-app (PWA) als vervanger van Drafts: tijdelijke inbox die notities via Advanc
 - Dezelfde boeken staan ook compact onderaan het actiepaneel (kop "Boeken", `boekenBlok()` in app.js). De kop en de link naar het tabblad (onder de boeken) staan er altijd, ook zonder lijst (anders kom je niet bij "Plak lijst"). Verversen, plakken en volgorde gaan via het tabblad 📚.
 - Kiezen = `filepath=<pad>&mode=append&data=- regel…` (elke regel een opsommingsteken). Let op: bestaat het pad niet meer, dan maakt Advanced URI een nieuw bestand; lijst dus verversen na hernoemen.
 
+## Reservekopie (Instellingen › Reservekopie, december 2026)
+- Exporteren maakt `aantekeningen-<datum>-<tijd>.json`: `{aantekeningen: "reservekopie", versie: 1, gemaakt, opslag: {sleutel: tekst}}` met alle `klad.*`-sleutels letterlijk uit localStorage. Een nieuwe sleutel gaat dus vanzelf mee, als hij met `klad.` begint en JSON bevat (alleen `klad.thema` is gewone tekst; `leesReservekopie()` keurt de rest anders af).
+- iPhone/iPad: deelmenu ("Bewaar in Bestanden"); Mac: download, want het deelmenu heeft daar geen bewaarknop.
+- Importeren controleert eerst het hele bestand, vraagt dan bevestiging, vervangt alles (geen samenvoegen) en herlaadt. Lukt het schrijven niet, dan komt de oude inhoud terug. Na het terugzetten staat `teruggezet` aan: `bewaar()` doet tot het herladen niets, anders overschrijft `pagehide` de teruggezette notities.
+- Waarom: elk icoon op het beginscherm heeft op iOS een eigen, lege opslag, en een bestaand icoon krijgt nooit een nieuwe afbeelding. Volgorde bij een nieuw icoon: oude app exporteren, nieuw icoon toevoegen via Safari, daarin importeren en nakijken, dan pas het oude icoon weg (daarmee gaan ook de gegevens weg).
+- Getest op 22 december 2026 in de browser en in de simulator (iOS 27.3, van het ene icoon naar het andere).
+
 ## Online
 - GitHub: RvdAkker/aantekeningen (openbaar), GitHub Pages vanaf `main`: https://rvdakker.github.io/aantekeningen/
 - `gh` en `git push` werken alleen buiten de sandbox (sleutelhanger).

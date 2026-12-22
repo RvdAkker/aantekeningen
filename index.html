@@ -130,6 +130,16 @@
         <button type="button" id="btnSnelNiets" class="link">Alles uit</button>
       </div>
     </fieldset>
+    <fieldset id="reservekopie" class="keuze">
+      <legend>Reservekopie</legend>
+      <p class="hint">Alles staat alleen in deze app op dit apparaat. Exporteren maakt één bestand met je notities, prullenmand, boodschappenlijst, sjabloon, boeken en instellingen. Importeren zet zo'n bestand terug en vervangt alles wat hier staat.</p>
+      <div class="knoppen">
+        <button type="button" id="btnExporteer" class="knop rand">Exporteren</button>
+        <button type="button" id="btnImporteer" class="knop rand">Importeren</button>
+        <input id="importBestand" type="file" accept="application/json,.json" hidden>
+      </div>
+      <p id="kopieMelding" class="hint" role="status"></p>
+    </fieldset>
     <label>Acties (JSON)
       <textarea name="acties" rows="14" spellcheck="false" autocapitalize="off"></textarea>
     </label>

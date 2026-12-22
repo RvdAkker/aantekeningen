@@ -319,6 +319,10 @@ dialog .chip {
 .fout:empty { display: none; }
 .knoppen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ruimte { flex: 1; }
+/* Exporteren en importeren */
+.knop.rand { min-height: 38px; padding: 0 14px; border: 1.5px solid var(--accent); }
+#kopieMelding:empty { display: none; }
+#kopieMelding.fout { font-size: 14px; color: var(--gevaar); }
 
 /* ── Boodschappen (boodschappen.js) ───────────────── */
 /* Knop in de balk: zelfde oranje rand als de plakknop; open = oranje gevuld. Het getal = nog te halen. */

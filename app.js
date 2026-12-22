@@ -96,10 +96,12 @@ let tab = "inbox";
 let zoekterm = "";
 let verborgenSinds = null;
 let bewaarTimer = null;
+let teruggezet = false; // reservekopie net teruggezet: tot het herladen niets meer bewaren
 
 function bewaar() {
   clearTimeout(bewaarTimer);
   bewaarTimer = null;
+  if (teruggezet) return;
   schrijf(SLEUTEL.notities, notities);
   schrijf(SLEUTEL.huidig, JSON.stringify(huidigId));
 }
@@ -787,6 +789,7 @@ function vulInstellingen(acties = instellingen.acties, gekozen = snelkeuze()) {
   frm.acties.value = JSON.stringify(acties, null, 2);
   vulSnelmenuKeuze(acties, gekozen);
   $("#fout").textContent = "";
+  meldKopie("");
 }
 
 // Per groep een rij aan/uit-knoppen (emoji + naam) voor het snelmenu.
@@ -860,6 +863,100 @@ frm.addEventListener("submit", (e) => {
     e.preventDefault();
     $("#fout").textContent = fout.message;
   }
+});
+
+// ── Reservekopie ───────────────────────────────────────────────
+// Eén JSON-bestand met alle "klad.*"-sleutels, letterlijk zoals ze in localStorage staan (dus ook die van
+// boodschappen.js en van latere uitbreidingen). Nodig bij een nieuw icoon op het beginscherm: iOS geeft
+// elk icoon een eigen, lege opslag.
+const VOORVOEGSEL = "klad.";
+const eigenSleutels = () => Object.keys(localStorage).filter((k) => k.startsWith(VOORVOEGSEL));
+const telNotities = (lijst) => {
+  const n = lijst.filter((x) => !x.verwijderd && !isLeeg(x)).length;
+  return n === 1 ? "1 notitie" : `${n} notities`;
+};
+// Een melding (toast) valt achter het venster Instellingen; daarom staat hij onder de knoppen.
+function meldKopie(tekst, fout = false) {
+  $("#kopieMelding").textContent = tekst;
+  $("#kopieMelding").classList.toggle("fout", fout);
+}
+
+async function exporteer() {
+  bewaar();
+  const opslag = Object.fromEntries(eigenSleutels().map((k) => [k, localStorage.getItem(k)]));
+  const nu = new Date();
+  const naam = `aantekeningen-${stempel(nu).slice(0, 10)}-${twee(nu.getHours())}${twee(nu.getMinutes())}.json`;
+  const inhoud = JSON.stringify({ aantekeningen: "reservekopie", versie: 1, gemaakt: nu.toISOString(), opslag });
+  const bestand = new File([inhoud], naam, { type: "application/json" });
+  const klaar = `Reservekopie gemaakt: ${telNotities(notities)}.`;
+  // iPhone en iPad: deelmenu ("Bewaar in Bestanden"). Op de Mac heeft dat menu geen bewaarknop: daar downloaden.
+  if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [bestand] })) {
+    try {
+      await navigator.share({ files: [bestand] });
+      return meldKopie(klaar);
+    } catch (fout) {
+      if (fout.name === "AbortError") return meldKopie("Exporteren afgebroken; er is geen reservekopie bewaard.");
+    }
+  }
+  const a = el("a", { href: URL.createObjectURL(bestand), download: naam });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  meldKopie(klaar);
+}
+
+// Geeft { opslag, notities } of een fout met een leesbare melding. Er is dan nog niets veranderd.
+function leesReservekopie(tekst) {
+  let data;
+  try { data = JSON.parse(tekst); } catch { throw new Error("Dit is geen reservekopie van Aantekeningen."); }
+  if (data?.aantekeningen !== "reservekopie") throw new Error("Dit is geen reservekopie van Aantekeningen.");
+  if (data.versie !== 1) throw new Error("Deze reservekopie komt uit een nieuwere versie. Werk de app eerst bij.");
+  const kapot = new Error("De reservekopie is beschadigd; er is niets veranderd.");
+  const paren = data.opslag && typeof data.opslag === "object" ? Object.entries(data.opslag) : [];
+  if (!paren.length || paren.some(([k, w]) => !k.startsWith(VOORVOEGSEL) || typeof w !== "string")) throw kapot;
+  let lijst;
+  try {
+    for (const [k, w] of paren) if (k !== SLEUTEL.thema) JSON.parse(w);
+    lijst = JSON.parse(data.opslag[SLEUTEL.notities]);
+  } catch { throw kapot; }
+  if (!Array.isArray(lijst) || lijst.some((n) => typeof n?.id !== "string" || typeof n.tekst !== "string")) throw kapot;
+  return { opslag: data.opslag, notities: lijst, gemaakt: new Date(data.gemaakt) };
+}
+
+function zetTerug(opslag) {
+  const vorige = Object.fromEntries(eigenSleutels().map((k) => [k, localStorage.getItem(k)]));
+  const vervang = (nieuw) => {
+    eigenSleutels().forEach((k) => localStorage.removeItem(k));
+    Object.entries(nieuw).forEach(([k, w]) => localStorage.setItem(k, w));
+  };
+  try {
+    vervang(opslag);
+  } catch (fout) { // bijvoorbeeld te weinig ruimte
+    vervang(vorige);
+    throw new Error(`Terugzetten lukt niet; er is niets veranderd. (${fout.message})`);
+  }
+}
+
+async function importeer(bestand) {
+  try {
+    const kopie = leesReservekopie(await bestand.text());
+    bewaar();
+    const van = isNaN(kopie.gemaakt) ? "" : ` van ${stempel(kopie.gemaakt).slice(0, 17)}`;
+    if (!confirm(`Reservekopie${van} terugzetten (${telNotities(kopie.notities)})?\n\nAlles wat nu in deze app staat (${telNotities(notities)}) wordt vervangen. Dit kan niet ongedaan worden gemaakt.`)) return;
+    sluitBoodschappen(); // anders bewaart die bij het herladen zijn oude lijst
+    zetTerug(kopie.opslag);
+    teruggezet = true;
+    sessionStorage.setItem("teruggezet", "ja"); // melding na het herladen (zie Start)
+    location.reload();
+  } catch (fout) {
+    meldKopie(fout.message, true);
+  }
+}
+$("#btnExporteer").addEventListener("click", exporteer);
+$("#btnImporteer").addEventListener("click", () => { meldKopie(""); $("#importBestand").click(); });
+$("#importBestand").addEventListener("change", (e) => {
+  const bestand = e.target.files?.[0];
+  e.target.value = ""; // zo werkt hetzelfde bestand een tweede keer ook
+  if (bestand) importeer(bestand);
 });
 
 // ── Opsommingen ────────────────────────────────────────────────
@@ -1070,6 +1167,10 @@ startBoodschappen({
   bijSluiten: () => cursorInNotitie(),
 });
 cursorInNotitie({ naarEinde: true });
+if (sessionStorage.getItem("teruggezet")) {
+  sessionStorage.removeItem("teruggezet");
+  toast(`Reservekopie teruggezet: ${telNotities(notities)}`);
+}
 navigator.storage?.persist?.().catch(() => {});
 if ("serviceWorker" in navigator && /^https:|^http:\/\/localhost/.test(location.href)) {
   // Is er een nieuwe versie geïnstalleerd, dan één keer herladen zodat je die meteen ziet.
