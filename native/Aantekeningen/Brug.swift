@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import WebKit
 
 /// Beheert de webpagina en beantwoordt wat die vraagt (brug.js, `aantekeningenApp.roep(naam, gegevens)`):
@@ -18,8 +19,10 @@ final class Brug: NSObject, ObservableObject {
         let antwoord: (Bool) -> Void
     }
 
+    #if os(iOS)
     @Published var kiestMap = false
     @Published var bewaartBestand = false
+    #endif
     @Published var toontVraag = false
     private(set) var bestand: Tekstbestand?
     private(set) var vraag: Vraag?
@@ -88,6 +91,43 @@ final class Brug: NSObject, ObservableObject {
         }
     }
 
+    // ── De vensters daarvoor ──
+    // Op iPhone en iPad die van SwiftUI (zie Scherm). Op de Mac de vensters van macOS zelf: met SwiftUI verscheen
+    // het bewaarvenster niet meer nadat het venster voor de map open was geweest.
+
+    #if os(macOS)
+    private func toonMapkeuze() {
+        let paneel = NSOpenPanel()
+        paneel.canChooseDirectories = true
+        paneel.canChooseFiles = false
+        paneel.prompt = "Kies"
+        toon(paneel) { [weak self] in self?.mapGekozen(.success($0)) }
+    }
+    private func toonBewaren() {
+        let paneel = NSSavePanel()
+        paneel.allowedContentTypes = [.json]
+        paneel.nameFieldStringValue = bestand?.naam ?? ""
+        toon(paneel) { [weak self] in self?.schrijfBestand(naar: $0) }
+    }
+    /// nil = geannuleerd.
+    func schrijfBestand(naar url: URL?) {
+        let inhoud = bestand?.inhoud
+        bestandBewaard(Result {
+            guard let url, let inhoud else { return false }
+            try Data(inhoud.utf8).write(to: url)
+            return true
+        })
+    }
+    private func toon(_ paneel: NSSavePanel, _ klaar: @escaping (URL?) -> Void) {
+        let afronden = { (antwoord: NSApplication.ModalResponse) in klaar(antwoord == .OK ? paneel.url : nil) }
+        if let venster = web.window { paneel.beginSheetModal(for: venster, completionHandler: afronden) }
+        else { paneel.begin(completionHandler: afronden) }
+    }
+    #else
+    private func toonMapkeuze() { kiestMap = true }
+    private func toonBewaren() { bewaartBestand = true }
+    #endif
+
     // ── Hulp ──
 
     private func stel(_ tekst: String, metAnnuleren: Bool, _ antwoord: @escaping (Bool) -> Void) {
@@ -154,12 +194,12 @@ extension Brug: WKScriptMessageHandlerWithReply {
         case "kiesKluis":
             wachtOpMap?(NSNull(), nil)
             wachtOpMap = antwoord
-            kiestMap = true
+            toonMapkeuze()
         case "bewaarBestand":
             wachtOpBestand?(false, nil)
             wachtOpBestand = antwoord
             bestand = Tekstbestand(naam: tekst("naam") ?? "aantekeningen.json", inhoud: tekst("inhoud") ?? "")
-            bewaartBestand = true
+            toonBewaren()
         default:
             antwoord(nil, "onbekend bericht: \(naam)")
         }

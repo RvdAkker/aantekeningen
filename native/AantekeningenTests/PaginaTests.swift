@@ -9,6 +9,9 @@ final class PaginaTests: XCTestCase {
     private var map: URL!
     private var opslag: Opslag!
     private var brug: Brug!
+    #if os(macOS)
+    private var venster: NSWindow!
+    #endif
 
     override func setUp() async throws {
         map = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -130,8 +133,8 @@ final class PaginaTests: XCTestCase {
         venster.isReleasedWhenClosed = false
         venster.makeKeyAndOrderFront(nil)
         addTeardownBlock { @MainActor in venster.close() }
-        // Map kiezen en bewaren kunnen aan het venster vastzitten of los staan
-        return { venster.attachedSheet != nil || NSApp.windows.contains { $0 is NSSavePanel && $0.isVisible } }
+        self.venster = venster
+        return { venster.attachedSheet != nil }
         #endif
     }
 
@@ -148,9 +151,14 @@ final class PaginaTests: XCTestCase {
         try await wachtOp("vraag weg") { !open() }
 
         try await js("document.querySelector('#btnKluismap').click()")
-        try await wachtOp("map kiezen") { open() && self.brug.kiestMap }
+        try await wachtOp("map kiezen") { open() }
+        #if os(macOS)
+        try XCTUnwrap(venster.attachedSheet as? NSOpenPanel).cancel(nil)
+        #else
         brug.kiestMap = false
-        brug.mapGekozen(.success(nil)) // geannuleerd: de eerdere keuze blijft
+        brug.mapGekozen(.success(nil))
+        #endif
+        // Geannuleerd: de eerdere keuze blijft
         try await wacht("document.querySelector('#kluisStatus').textContent === 'Gekozen: Testkluis'")
         try await wachtOp("map kiezen weg") { !open() }
 
@@ -163,20 +171,36 @@ final class PaginaTests: XCTestCase {
     }
     private func exporteer(_ open: () -> Bool) async throws {
         try await js("document.querySelector('#btnExporteer').click()")
-        try await wachtOp("exporteren") { open() && self.brug.bewaartBestand }
+        try await wachtOp("exporteren") { open() }
         let bestand = try XCTUnwrap(brug.bestand)
         XCTAssertTrue(bestand.naam.hasSuffix(".json"))
         XCTAssertTrue(bestand.inhoud.contains("\"reservekopie\""))
+        #if os(macOS)
+        let doel = map.appending(path: bestand.naam)
+        brug.schrijfBestand(naar: doel)
+        XCTAssertEqual(try String(contentsOf: doel, encoding: .utf8), bestand.inhoud)
+        #else
         brug.bewaartBestand = false
         brug.bestandBewaard(.success(true))
+        #endif
         try await wacht("document.querySelector('#kopieMelding').textContent.startsWith('Reservekopie gemaakt')")
+
+        #if os(macOS)
+        // Nog een keer, nu echt annuleren in het venster
+        try XCTUnwrap(venster.attachedSheet as? NSSavePanel).cancel(nil)
+        try await wachtOp("bewaarvenster weg") { !open() }
+        try await js("document.querySelector('#btnExporteer').click()")
+        try await wachtOp("nog eens exporteren") { open() }
+        try XCTUnwrap(venster.attachedSheet as? NSSavePanel).cancel(nil)
+        try await wacht("document.querySelector('#kopieMelding').textContent.startsWith('Exporteren afgebroken')")
+        #endif
     }
 
     private func wachtOp(_ wat: String, regel: UInt = #line, _ voorwaarde: () -> Bool) async throws {
         let begin = Date()
         while !voorwaarde() {
             if Date().timeIntervalSince(begin) > 15 {
-                var stand = "map \(brug.kiestMap), bewaart \(brug.bewaartBestand), bestand \(brug.bestand != nil), vraag \(brug.toontVraag)"
+                var stand = "bestand \(brug.bestand != nil), vraag \(brug.toontVraag)"
                 #if os(macOS)
                 stand += ", vensters: " + NSApp.windows.map { "\(type(of: $0)) zichtbaar=\($0.isVisible) blad=\($0.isSheet)" }.joined(separator: " | ")
                 #endif

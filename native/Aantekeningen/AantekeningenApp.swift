@@ -28,7 +28,6 @@ struct Scherm: View {
         WebScherm(web: brug.web)
             #if os(iOS)
             .ignoresSafeArea() // de pagina regelt de randen en het toetsenbord zelf
-            #endif
             .fileImporter(isPresented: $brug.kiestMap, allowedContentTypes: [.folder], allowsMultipleSelection: false) {
                 brug.mapGekozen($0.map(\.first))
             } onCancellation: {
@@ -39,6 +38,7 @@ struct Scherm: View {
             } onCancellation: {
                 brug.bestandBewaard(.success(false))
             }
+            #endif
             .alert("Aantekeningen", isPresented: $brug.toontVraag, presenting: brug.vraag) { vraag in
                 if vraag.metAnnuleren { Button("Annuleren", role: .cancel) { vraag.antwoord(false) } }
                 Button("OK") { vraag.antwoord(true) }
