@@ -163,6 +163,15 @@ Project: [[]]
 `]]);
 });
 
+test("template: alsLeeg vult alleen een eigenschap die leeg bleef", async () => {
+  const kop = '---\ngelezen: <% tp.system.cursor ?? "" %>\nlijst:\n  - a\nvol: ja\n---\ngelezen:\n';
+  const kluis = metTemplate('<%* await tp.file.move("a/b") -%>\n' + kop);
+  const boek = { ...TAAK, alsLeeg: { gelezen: "false", lijst: "x", vol: "x" } };
+  assert.equal(await zetInKluis(maakOpdracht(boek, "t", NU), kluis), true);
+  assert.equal(kluis.inhoud.get("a/b.md"), "---\ngelezen: false\nlijst:\n  - a\nvol: ja\n---\ngelezen:\n");
+  assert.equal(uriVan(maakOpdracht(boek, "t", NU), "K"), uriVan(maakOpdracht(TAAK, "t", NU), "K")); // Obsidian vraagt het zelf
+});
+
 test("template: een lastige titel geeft een geldige naam en leesbare eigenschappen", async () => {
   const kluis = metTemplate();
   await zetInKluis(maakOpdracht(TAAK, 'Let op: [[Jan]] "km/uur"', NU), kluis);

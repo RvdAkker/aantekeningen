@@ -11,7 +11,7 @@ const TAG = /<%([-_]?)([*+]?)([\s\S]*?)([-_]?)%>/g;
 
 // datum(notatie) → tekst, of null bij een onbekende notatie; bestaat(pad) → staat dit bestand al in de kluis?
 // Geeft { map, naam, inhoud }.
-export async function vulTemplate(bron, { params, datum, bestaat }) {
+export async function vulTemplate(bron, { params, alsLeeg = {}, datum, bestaat }) {
   let pad = null;
   let naam = null;
   const nu = (notatie = "YYYY-MM-DD", ...anders) => {
@@ -41,7 +41,7 @@ export async function vulTemplate(bron, { params, datum, bestaat }) {
   if (typeof tekst !== "string" || !pad) throw new Error("het template maakt geen notitie");
   // De naam uit rename() kan een / bevatten ("km/uur"); die hoort niet bij de map.
   const vanaf = naam && pad.endsWith(naam) ? pad.length - naam.length : pad.lastIndexOf("/") + 1;
-  return { map: pad.slice(0, vanaf), naam: pad.slice(vanaf), inhoud: zonderLegeLinks(tekst) };
+  return { map: pad.slice(0, vanaf), naam: pad.slice(vanaf), inhoud: vulKopAan(tekst, alsLeeg) };
 }
 
 // Het template als JavaScript: tekst blijft tekst, <% … %> wordt een waarde, <%* … %> is code.
@@ -90,9 +90,12 @@ function yamlVeld(waarde) {
   if (alGoed || !/^[[\]{},&*!|>'"%@`#]|^[-?:](\s|$)|:(\s|$)|\s#/.test(kaal)) return heel;
   return heel.replace(kaal, () => JSON.stringify(kaal));
 }
-// Een vraag naar een persoon of project die leeg bleef, geeft in de frontmatter "[[]]"; daar hoort dan niets.
-function zonderLegeLinks(tekst) {
+// Na lege antwoorden, alleen in de frontmatter: een persoon of project dat leeg bleef geeft "[[]]", daar hoort niets;
+// en een eigenschap uit alsLeeg krijgt die waarde als er niets staat.
+function vulKopAan(tekst, alsLeeg) {
   return tekst.replace(/^---\r?\n[\s\S]*?\n---/, (kop) => kop
     .replace(/\n[ \t]*- "\[\[\s*\]\]"[ \t]*(?=\r?\n)/g, "")
-    .replace(/(\n[^\s:][^\n:]*:)[ \t]*"\[\[\s*\]\]"[ \t]*(?=\r?\n)/g, "$1"));
+    .replace(/(\n[^\s:][^\n:]*:)[ \t]*"\[\[\s*\]\]"[ \t]*(?=\r?\n)/g, "$1")
+    .replace(/\n([^\s:][^\n:]*):[ \t]*(?=\r?\n(?![ \t]))/g, (regel, veld) =>
+      Object.hasOwn(alsLeeg, veld) ? `\n${veld}: ${alsLeeg[veld]}` : regel));
 }

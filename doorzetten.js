@@ -6,7 +6,8 @@
 //   { soort: "nieuw", pad, inhoud }             nieuw bestand; bestaat het al, dan met een nummer erachter
 //   { soort: "achteraan", pad, regels }         achteraan een bestaand bestand
 //   { soort: "dagnotitie", kop, regels, nu }    onder een kop in de dagnotitie van "nu"
-//   { soort: "template", template, tekst, extra, nu } nieuw bestand volgens een Templater-template uit de kluis
+//   { soort: "template", template, tekst, extra, alsLeeg, nu } nieuw bestand volgens een Templater-template uit
+//     de kluis; alsLeeg = wat er zonder Obsidian in een eigenschap komt die leeg blijft
 
 import { vulTemplate } from "./templater.js";
 
@@ -33,7 +34,7 @@ export function maakOpdracht(actie, tekst, nu = new Date()) {
   switch (actie.soort) {
     case "template":
       if (!actie.template) throw new Error(`"${actie.naam}" mist "template"`);
-      return { soort: "template", template: actie.template, tekst, extra: { ...actie.extra }, nu };
+      return { soort: "template", template: actie.template, tekst, extra: { ...actie.extra }, alsLeeg: { ...actie.alsLeeg }, nu };
     case "dagnotitie":
       if (!actie.kop) throw new Error(`"${actie.naam}" mist "kop"`);
       return { soort: "dagnotitie", kop: actie.kop, regels: opsomming(tekst, `- ${tijd(nu)}: `), nu };
@@ -119,6 +120,7 @@ async function uitTemplate(o, kluis) {
   try {
     const { map, naam, inhoud } = await vulTemplate(bron, {
       params: paramsVan(o),
+      alsLeeg: o.alsLeeg,
       datum: (notatie) => datumNaam(o.nu, notatie),
       bestaat: async (pad) => (await kluis.lees(pad)) !== null,
     });

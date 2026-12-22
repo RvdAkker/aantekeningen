@@ -41,6 +41,8 @@ const LEESLIJST_NOTITIE = "_DASHBOARD_/📚 Leeslijst voor Aantekeningen.md";
 const TEMPLATES = "x/0.templates/";
 const TAAK = TEMPLATES + "taken/✅ Taak.md";
 const REFERENTIES = "2. Kennis/1.🗄️referenties";
+// Een leeg veld "geconsumeerd" betekent in de kluis "onderhanden"; iets wat je snel noteert, heb je nog niet gelezen of gezien.
+const NOG_NIET = { geconsumeerd: "false" };
 const STANDAARD_ACTIES = [
   { groep: "Inbox en dagnotitie", naam: "Inbox (+)", icoon: "📥", alleenIcoon: true, soort: "notitie", map: "+" },
   { groep: "Inbox en dagnotitie", naam: "Dankbaar", icoon: "❤️", alleenIcoon: true, soort: "dagnotitie", kop: "Vandaag ben ik dankbaar voor" },
@@ -60,9 +62,9 @@ const STANDAARD_ACTIES = [
   { groep: "Management", naam: "Ooit-misschien", icoon: "🌱", alleenIcoon: true, soort: "template", template: TEMPLATES + "taken/🌱 Ooit-misschien.md" },
   { groep: "Kennis", naam: "Persoon", icoon: "👤", alleenIcoon: true, soort: "template", template: TEMPLATES + "👤 Persoon.md" },
   { groep: "Kennis", naam: "Organisatie", icoon: "🏛️", alleenIcoon: true, soort: "template", template: TEMPLATES + "🏛️ Organisatie.md" },
-  { groep: "Kennis", naam: "Boek", icoon: "📗", alleenIcoon: true, soort: "template", template: TEMPLATES + "📗 Boek.md" },
-  { groep: "Kennis", naam: "Film/serie", icoon: "🎬", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎬 Film, serie, docu of show.md" },
-  { groep: "Kennis", naam: "Podcast", icoon: "🎙️", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎙️ Podcast.md" },
+  { groep: "Kennis", naam: "Boek", icoon: "📗", alleenIcoon: true, soort: "template", template: TEMPLATES + "📗 Boek.md", alsLeeg: NOG_NIET },
+  { groep: "Kennis", naam: "Film/serie", icoon: "🎬", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎬 Film, serie, docu of show.md", alsLeeg: NOG_NIET },
+  { groep: "Kennis", naam: "Podcast", icoon: "🎙️", alleenIcoon: true, soort: "template", template: TEMPLATES + "🎙️ Podcast.md", alsLeeg: NOG_NIET },
   { groep: "Kennis", naam: "Locatie", icoon: "📍", alleenIcoon: true, soort: "template", template: TEMPLATES + "📍 Locatie.md", extra: { snel: "ja" } },
   { groep: "Ideeën", naam: "Goed idee", icoon: "💡", alleenIcoon: true, soort: "notitie", map: "1. Persoonlijk/6.💡ideeën", link: "⭕️ Bron - goedidee" },
   { groep: "Ideeën", naam: "Blogidee", icoon: "📄", alleenIcoon: true, soort: "notitie", map: REFERENTIES, link: "⭕️ Bron - blogidee" },
