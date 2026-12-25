@@ -208,6 +208,7 @@ final class PaginaTests: XCTestCase {
         #else
         let venster = NSWindow(contentViewController: NSHostingController(rootView: scherm))
         venster.isReleasedWhenClosed = false
+        venster.setContentSize(NSSize(width: 756, height: 700)) // half scherm
         venster.makeKeyAndOrderFront(nil)
         addTeardownBlock { @MainActor in venster.close() }
         self.venster = venster
