@@ -12,7 +12,7 @@ concurrency:
 jobs:
   test:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash # met pipefail
@@ -45,7 +45,7 @@ jobs:
           [ "${gestart:-}" = ja ]
           ./zet-op-mac.sh # bijwerken terwijl de app draait
       - name: iPhone
-        timeout-minutes: 12
+        timeout-minutes: 20 # het starten van de simulator duurt soms ruim 10 minuten
         run: ./test.sh "id=$(./simulator.sh iPhone)"
       - name: Siri kent de zinnen
         run: |
@@ -54,5 +54,5 @@ jobs:
           grep -rhoE '"(Noteer in|Voeg een notitie toe aan)[^"]*"' build/Build/Products/Debug-iphonesimulator/Aantekeningen.app/Metadata.appintents
           plutil -extract CFBundleDevelopmentRegion raw build/Build/Products/Debug-iphonesimulator/Aantekeningen.app/Info.plist | grep -x nl
       - name: iPad
-        timeout-minutes: 12
+        timeout-minutes: 20 # het starten van de simulator duurt soms ruim 10 minuten
         run: ./test.sh "id=$(./simulator.sh iPad)"
