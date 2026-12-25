@@ -539,8 +539,13 @@ function toonModus() {
 }
 
 // ── Weergave ───────────────────────────────────────────────────
-const smalMedia = matchMedia("(max-width: 899px)");
+// Smal = telefoon (ook gekanteld) of een heel smal venster: een paneel schuift over de notitie en gaat na een keuze dicht.
+// Anders (Mac, en iPad ook rechtop) staan de panelen als kolommen naast de notitie en blijven ze staan. Zelfde grens in style.css.
+const smalMedia = matchMedia("(max-width: 699px), (max-width: 899px) and (max-height: 499px)");
 const smal = () => smalMedia.matches;
+// Kolommen, maar smallere: minder knoppen naast elkaar in het actiepaneel.
+const krapMedia = matchMedia("(max-width: 999px)");
+const krap = () => krapMedia.matches && !smal();
 
 function el(tag, eigenschappen = {}, ...kinderen) {
   const e = document.createElement(tag);
@@ -658,7 +663,7 @@ function rijen(acties) {
   return blokken.map(({ vorm, acties }) =>
     el("div", vorm === "gewoon" ? { class: "groep" }
       : { class: vorm === "icoon" ? "groep iconen" : "groep teksten",
-          style: `grid-template-columns: repeat(${kolommenVoor(acties.length, vorm === "icoon" ? 6 : 4)}, 1fr)` },
+          style: `grid-template-columns: repeat(${kolommenVoor(acties.length, (vorm === "icoon" ? 6 : 4) - (krap() ? 2 : 0))}, 1fr)` },
       ...acties.map((a) =>
         el("button", { class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
           ...(vorm === "tekst" ? [el("span", { class: "tekst" }, a.naam)]
@@ -1149,7 +1154,12 @@ window.addEventListener("storage", (e) => {
     if (paneelModus === "leeslijst") renderLeeslijst();
   }
 });
-smalMedia.addEventListener("change", pasWeergaveToe);
+smalMedia.addEventListener("change", () => { pasWeergaveToe(); renderActies(); });
+krapMedia.addEventListener("change", renderActies);
+// Met de panelen ernaast typ je na een knop meteen verder: de cursor (en op de iPad het toetsenbord) blijft in de notitie.
+document.querySelectorAll(".paneel").forEach((p) => p.addEventListener("mousedown", (e) => {
+  if (!smal() && e.target.closest("button")) e.preventDefault();
+}));
 
 // Op iOS krimpt het scherm niet mee met het toetsenbord; zo blijft de cursor in beeld
 // en staat het snelmenu net boven het toetsenbord.

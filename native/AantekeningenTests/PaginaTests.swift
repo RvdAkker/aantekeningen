@@ -106,7 +106,7 @@ final class PaginaTests: XCTestCase {
 
     func testSiriZetNotitiesInDeInbox() async throws {
         func siri(_ tekst: String) async throws {
-            var opdracht = NotitieToevoegen()
+            let opdracht = NotitieToevoegen()
             opdracht.tekst = tekst
             _ = try await opdracht.perform()
         }
@@ -134,6 +134,25 @@ final class PaginaTests: XCTestCase {
             try await siri("  ")
             XCTFail("een lege notitie hoort Siri opnieuw te vragen")
         } catch {}
+    }
+
+    /// Mac en iPad (de simulator staat rechtop): beide menu's staan naast de notitie en blijven staan. iPhone: eroverheen.
+    func testMenusBlijvenStaan() async throws {
+        try await start()
+        _ = try toonScherm()
+        #if os(iOS)
+        let kolommen = UIDevice.current.userInterfaceIdiom == .pad
+        #else
+        let kolommen = true
+        #endif
+        let beide = "['Lijst', 'Acties'].every((p) => document.querySelector('#paneel' + p).getClientRects().length > 0)"
+        if !kolommen { try await js("document.querySelector('#btnActies').click()") }
+        try await wacht(kolommen ? beide : "document.body.matches('.acties-open')")
+        try await typ("met de menu's aan")
+        try await tik("Inbox (+)")
+        try await wacht("\(melding)?.includes('→ Obsidian')")
+        XCTAssertNotNil(inKluis("+/met de menu's aan.md"))
+        try await wacht(kolommen ? beide : "!document.body.matches('.lijst-open, .acties-open')")
     }
 
     func testDagnotitieEnFoutmelding() async throws {
