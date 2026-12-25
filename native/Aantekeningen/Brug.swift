@@ -7,6 +7,8 @@ import WebKit
 ///   lees {pad}                    tekst uit de kluis, of null
 ///   schrijf {pad, tekst, oud}     true, of false als het bestand intussen anders is
 ///   open {uri, stil}              Obsidian openen (stil: op de Mac zonder dat Obsidian naar voren komt)
+///   post                          [{id, tekst, t}]: notities van Siri die nog niet in de inbox staan
+///   postOpgehaald                 opruimen wat nu bij de notities van de pagina staat
 ///   kiesKluis                     naam van de gekozen kluismap, of null bij annuleren
 ///   bewaarBestand {naam, inhoud}  true, of false bij annuleren
 @MainActor
@@ -29,12 +31,14 @@ final class Brug: NSObject, ObservableObject {
 
     let web: WKWebView
     private let opslag: Opslag
+    private let postvak: Postvak
     private var kluis: Kluis?
     private var wachtOpMap: Antwoord?
     private var wachtOpBestand: Antwoord?
 
-    init(opslag: Opslag, kluis: Kluis?, websiteData: WKWebsiteDataStore? = nil) {
+    init(opslag: Opslag, kluis: Kluis?, postvak: Postvak = .standaard, websiteData: WKWebsiteDataStore? = nil) {
         self.opslag = opslag
+        self.postvak = postvak
         self.kluis = kluis
         let instelling = WKWebViewConfiguration()
         instelling.websiteDataStore = websiteData ?? .default()
@@ -61,7 +65,14 @@ final class Brug: NSObject, ObservableObject {
         web.scrollView.contentInsetAdjustmentBehavior = .never // de pagina gebruikt env(safe-area-inset-*)
         web.scrollView.bounces = false
         #endif
+        // Komt er iets binnen terwijl de app open is, dan haalt de pagina het meteen op.
+        NotificationCenter.default.addObserver(self, selector: #selector(nieuwePost), name: Postvak.nieuw, object: nil)
         web.load(URLRequest(url: WebBestanden.start))
+    }
+    @objc nonisolated private func nieuwePost() {
+        Task { @MainActor in
+            _ = try? await web.evaluateJavaScript("dispatchEvent(new Event('post')); null")
+        }
     }
 
     // ── Kluis kiezen ──
@@ -191,6 +202,13 @@ extension Brug: WKScriptMessageHandlerWithReply {
                     antwoord(nil, error.localizedDescription)
                 }
             }
+        case "post":
+            antwoord(postvak.alles().map { ["id": $0.id, "tekst": $0.tekst, "t": $0.t] as [String: Any] }, nil)
+        case "postOpgehaald":
+            // Alleen wat echt is opgeslagen; de rest probeert de pagina een volgende keer weer.
+            let notities = opslag.alles()["klad.notities"] ?? ""
+            for post in postvak.alles() where notities.contains(post.id) { try? postvak.weg(post.id) }
+            antwoord(NSNull(), nil)
         case "kiesKluis":
             wachtOpMap?(NSNull(), nil)
             wachtOpMap = antwoord

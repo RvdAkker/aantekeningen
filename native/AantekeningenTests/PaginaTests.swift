@@ -16,6 +16,7 @@ final class PaginaTests: XCTestCase {
     override func setUp() async throws {
         map = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         opslag = Opslag(map: map.appending(path: "opslag"))
+        Postvak.standaard = Postvak(map: map.appending(path: "postvak"))
         try FileManager.default.createDirectory(at: map.appending(path: "Testkluis"), withIntermediateDirectories: true)
     }
     override func tearDown() async throws {
@@ -101,6 +102,38 @@ final class PaginaTests: XCTestCase {
         try await tik("Persoon")
         try await wacht("\(melding)?.includes('→ Obsidian')")
         XCTAssertEqual(inKluis("personen/👤 Jan 50%.md"), "---\norganisatie:\ntitel: \"Jan: 50%\"\n---\n# Jan: 50%")
+    }
+
+    func testSiriZetNotitiesInDeInbox() async throws {
+        func siri(_ tekst: String) async throws {
+            var opdracht = NotitieToevoegen()
+            opdracht.tekst = tekst
+            _ = try await opdracht.perform()
+        }
+        let inbox = "JSON.parse(localStorage['klad.notities']).filter((n) => !n.verwijderd && n.tekst).map((n) => n.tekst).sort().join('|')"
+
+        // De app is dicht: de notitie wacht tot hij opent
+        try await siri(" Jan bellen \n")
+        XCTAssertEqual(Postvak.standaard.alles().map(\.tekst), ["Jan bellen"])
+        try await start()
+        try await wacht("\(inbox) === 'Jan bellen'")
+        try await wacht("\(melding) === 'Binnengekomen: 1 notitie in de inbox'")
+
+        // De app is open: komt er meteen bij, en wat je typt blijft staan
+        try await typ("ik was bezig")
+        try await siri("melk \"en\" brood")
+        try await wacht("\(inbox) === 'Jan bellen|ik was bezig|melk \"en\" brood'")
+        try await wacht("document.querySelector('#editor .cm-content').textContent === 'ik was bezig'")
+
+        // Opgeslagen in de app, en pas daarna uit het postvak
+        for _ in 0..<50 where !Postvak.standaard.alles().isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(Postvak.standaard.alles().isEmpty)
+        XCTAssertTrue(opslag.alles()["klad.notities"]?.contains("Jan bellen") == true)
+
+        do {
+            try await siri("  ")
+            XCTFail("een lege notitie hoort Siri opnieuw te vragen")
+        } catch {}
     }
 
     func testDagnotitieEnFoutmelding() async throws {

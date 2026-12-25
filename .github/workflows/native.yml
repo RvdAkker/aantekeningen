@@ -30,9 +30,29 @@ jobs:
       - name: Mac
         timeout-minutes: 12
         run: ./test.sh 'platform=macOS' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
+      - name: Installeren op de Mac (zet-op-mac.sh), en start hij?
+        timeout-minutes: 8
+        run: |
+          touch "$RUNNER_TEMP/begin"
+          ./zet-op-mac.sh
+          codesign --verify --strict /Applications/Aantekeningen.app
+          opslag="$HOME/Library/Containers/io.github.rvdakker.aantekeningen/Data/Library/Application Support/opslag"
+          for _ in $(seq 30); do
+            [ -n "$(find "$opslag" -name klad.notities -newer "$RUNNER_TEMP/begin")" ] && gestart=ja && break
+            sleep 1
+          done
+          pgrep -f /Applications/Aantekeningen.app/Contents/MacOS/
+          [ "${gestart:-}" = ja ]
+          ./zet-op-mac.sh # bijwerken terwijl de app draait
       - name: iPhone
         timeout-minutes: 12
         run: ./test.sh "id=$(./simulator.sh iPhone)"
+      - name: Siri kent de zinnen
+        run: |
+          siri=$(find build/Build/Products/Debug-iphonesimulator/Aantekeningen.app -path '*Metadata.appintents*' -type f)
+          echo "$siri"
+          grep -rhoE '"(Noteer in|Voeg een notitie toe aan)[^"]*"' build/Build/Products/Debug-iphonesimulator/Aantekeningen.app/Metadata.appintents
+          plutil -extract CFBundleDevelopmentRegion raw build/Build/Products/Debug-iphonesimulator/Aantekeningen.app/Info.plist | grep -x nl
       - name: iPad
         timeout-minutes: 12
         run: ./test.sh "id=$(./simulator.sh iPad)"

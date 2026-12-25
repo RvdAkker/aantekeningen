@@ -398,6 +398,19 @@ function herstelOnderweg() {
   return lijst.length;
 }
 
+// Notities die via Siri of Opdrachten binnenkwamen (native/Aantekeningen/Siri.swift): naar de inbox. De app gooit ze
+// pas weg als ze hier zijn opgeslagen. De notitie die open staat, blijft staan.
+async function haalPostOp() {
+  const post = await echteApp.roep("post").catch(() => null);
+  if (!post?.length) return;
+  const nieuw = post.filter((p) => !vind(p.id));
+  for (const { id, tekst, t } of nieuw) notities.push({ id, tekst, aangemaakt: t, aangepast: t, verwijderd: null });
+  bewaar();
+  ververs();
+  echteApp.roep("postOpgehaald").catch(() => {});
+  if (nieuw.length) toast(`Binnengekomen: ${telNotities(nieuw)} in de inbox`);
+}
+
 // ── Boeken ─────────────────────────────────────────────────────
 // De lijst komt uit Obsidian via het klembord (zie LEESLIJST_NOTITIE).
 // Kiezen = de notitie als opsomming achteraan de boeknotitie zetten.
@@ -1111,8 +1124,10 @@ document.addEventListener("visibilitychange", () => {
     nieuwNaPauze(verborgenSinds);
     toonHuidige();
     cursorInNotitie();
+    if (echteApp) haalPostOp();
   }
 });
+if (echteApp) window.addEventListener("post", haalPostOp);
 window.addEventListener("pagehide", bewaar);
 // Terug naar het venster (bijv. ⌘Tab op de Mac): cursor weer in de notitie.
 window.addEventListener("focus", () => cursorInNotitie());
@@ -1186,6 +1201,7 @@ if (sessionStorage.getItem("teruggezet")) {
   toast(`Reservekopie teruggezet: ${telNotities(notities)}`);
 }
 if (hersteld) toast(`${hersteld === 1 ? "1 notitie was" : `${hersteld} notities waren`} nog niet zeker doorgezet en ${hersteld === 1 ? "staat" : "staan"} weer in de inbox`, "", null, 7000);
+if (echteApp) haalPostOp();
 navigator.storage?.persist?.().catch(() => {});
 if ("serviceWorker" in navigator && /^https:|^http:\/\/localhost/.test(location.href)) {
   // Is er een nieuwe versie geïnstalleerd, dan één keer herladen zodat je die meteen ziet.

@@ -23,7 +23,19 @@ Lukt het schrijven niet, dan staat de notitie weer in de inbox, met een melding.
 
 **⌘H op de Mac** arceert meteen; "Verberg Aantekeningen" staat daarom niet in het menu.
 
+## Siri en Opdrachten
+
+De actie *Notitie toevoegen* zet een notitie in de inbox, zonder de app te openen. Ook als het toestel op slot is of de app dicht is.
+
+- **iPhone en iPad:** werkt zodra de app één keer geopend is. Zeg bijvoorbeeld "Hé Siri, noteer in Aantekeningen"; Siri vraagt dan wat je wilt noteren. Alle zinnen staan in `Aantekeningen/Siri.swift`. De naam van de app moet er van Apple in zitten, en de tekst zelf mag niet in de zin.
+- **Mac:** Apple ondersteunt daar geen vaste Siri-zinnen van apps. De actie staat wel in Opdrachten. Maak daar een opdracht met *Notitie toevoegen* en noem hem bijvoorbeeld "Noteer"; dan werkt "Hé Siri, noteer".
+- Zo'n eigen opdracht werkt ook op de iPhone, bijvoorbeeld als je de zin korter wilt, voor de actieknop of met gedicteerde tekst.
+
 ## Op je eigen toestel zetten
+
+**Alleen de Mac, zonder Apple-account:** `./zet-op-mac.sh` bouwt de app, zet hem in Programma's en start hem. Deze versie verloopt niet. Na een update kan macOS vragen of de app bij zijn eigen gegevens mag, en moet je de kluismap soms opnieuw kiezen.
+
+**Via Xcode, voor alle apparaten:**
 
 1. Open `native/Aantekeningen.xcodeproj` in Xcode (16 of nieuwer).
 2. Kies bij *Signing & Capabilities* je eigen team. Zet dat niet in GitHub: de repo is openbaar.
@@ -40,6 +52,7 @@ Met een gratis Apple-account werkt dit ook, maar dan verloopt de app na 7 dagen 
 - `brug.js`: staat als eerste in de pagina en geeft app.js `window.aantekeningenApp`. In de webapp bestaat dat niet; zo weet app.js waar hij draait.
 - `Brug.swift`: beantwoordt de pagina (lezen, schrijven, openen, map kiezen, bestand bewaren).
 - `Kluis.swift`: de gekozen map. Wijzigt een bestand alleen als het sinds het lezen niet is veranderd, en laat de aanmaakdatum staan.
+- `Siri.swift`, `Postvak.swift`: de actie voor Siri en Opdrachten. Een nieuwe notitie is een los bestand tot de pagina hem in de inbox heeft gezet en opgeslagen; de pagina blijft de enige die in de notities schrijft.
 - `Opslag.swift`: elke `klad.*`-sleutel ook als bestand in de app. Dat is de baas bij het opstarten, omdat iOS de browseropslag van een app mag wissen.
 - `WebBestanden.swift`, `webbestanden.sh`: de webbestanden in de app; de lijst komt uit `BESTANDEN` in `sw.js`.
 
