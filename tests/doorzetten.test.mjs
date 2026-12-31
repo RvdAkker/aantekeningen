@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   maakOpdracht, opdrachtAchteraan, uriVan, zetInKluis, zonderVragen, onderKop, achteraan, padDagnotitie, datumNaam,
+  metKorteTitel,
 } from "../doorzetten.js";
 
 const NU = new Date(2026, 11, 22, 9, 5, 7); // dinsdag 22 december 2026, 09:05:07
@@ -43,6 +44,36 @@ test("nieuwe notitie: inhoud, en een nummer als de naam al bestaat", async () =>
   assert.deepEqual([...kluis.inhoud.keys()], [map + "Een idee.md", map + "Een idee 1.md"]);
   assert.equal(kluis.inhoud.get(map + "Een idee.md"),
     "---\naangemaakt: 2026-12-22, 09:05:07\naangepast: 2026-12-22, 09:05:07\nstatus: aangemaakt\n---\n# Een/idee?\n\nmet uitleg\n\n[[⭕️ Bron - goedidee]]\n");
+});
+
+const LANG = "Mijn buurman maait elke zondag om zeven uur zijn gras, en dan denk ik altijd: wie heeft jou ooit verteld dat dit een goed idee was? " + "En dan nog een heel verhaal. ".repeat(20).trim();
+const KORT = "Mijn buurman maait elke zondag om zeven uur zijn gras, en dan denk ik altijd: wie heeft jou ooit…";
+
+test("te lange eerste regel: korte titel, met de hele tekst eronder", () => {
+  assert.equal(metKorteTitel(LANG + "\nregel 2"), `${KORT}\n${LANG}\nregel 2`);
+  assert.equal(metKorteTitel("x".repeat(100) + "\nrest"), "x".repeat(100) + "\nrest"); // past nog precies
+  assert.equal(metKorteTitel("kort\n" + LANG), "kort\n" + LANG); // alleen de eerste regel telt
+  const link = "https://voorbeeld.nl/" + "a".repeat(200);
+  assert.equal(metKorteTitel(link), `${link.slice(0, 99)}…\n${link}`);
+  // Emoji tellen voor meer bytes; nooit een halve
+  const [titel] = metKorteTitel("😀".repeat(80)).split("\n");
+  assert.equal(titel, "😀".repeat(49) + "…");
+  assert.ok(new TextEncoder().encode(titel).length <= 200);
+});
+
+test("lange tekst: bij een template en een gewone notitie, niet bij dagnotitie en boek", async () => {
+  const uri = uriVan(maakOpdracht({ ...TAAK, extra: { vorm: "beat" } }, LANG, NU), "K");
+  assert.equal(decodeURIComponent(new URLSearchParams(uri.split("?")[1]).get("text")), `${KORT}\n${LANG}`);
+  const idee = maakOpdracht(IDEE, LANG, NU);
+  assert.equal(idee.pad, `1. Persoonlijk/6.💡ideeën/${KORT.replace(":", "")}.md`);
+  assert.ok(idee.inhoud.endsWith(`\n# ${KORT}\n\n${LANG}\n\n[[⭕️ Bron - goedidee]]\n`));
+  assert.equal(maakOpdracht(LOG, LANG, NU).regels, `- 09:05: ${LANG}`);
+  assert.equal(opdrachtAchteraan("b.md", LANG).regels, `- ${LANG}`);
+  const kluis = metTemplate();
+  await zetInKluis(maakOpdracht(TAAK, LANG, NU), kluis);
+  const [[pad, inhoud]] = nieuwIn(kluis);
+  assert.equal(pad, `3. Taken/✅ ${KORT.replace(":", "")}.md`);
+  assert.ok(inhoud.includes(LANG));
 });
 
 test("dagnotitie: onder de juiste kop, in de map en notatie van Obsidian", async () => {

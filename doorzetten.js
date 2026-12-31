@@ -17,12 +17,31 @@ export const tijd = (d) => `${twee(d.getHours())}:${twee(d.getMinutes())}`;
 export const stempel = (d) => `${d.getFullYear()}-${twee(d.getMonth() + 1)}-${twee(d.getDate())}, ${tijd(d)}:${twee(d.getSeconds())}`;
 const zonderSchuine = (map) => (map || "").replace(/^\/+|\/+$/g, "");
 
-// Bestandsnaam = eerste regel zonder tekens die Obsidian of iOS niet toestaan, maximaal 200 bytes.
+// Een bestandsnaam mag van iOS en macOS hooguit 255 bytes zijn (een emoji telt voor 4 of meer). Met 200 blijft er ruimte
+// over voor wat een template of een voorvoegsel erbij zet.
+const NAAM_BYTES = 200;
+const telBytes = (s) => new TextEncoder().encode(s).length;
+function kapAf(s, tekens, bytes) {
+  const uit = [...s].slice(0, tekens);
+  while (telBytes(uit.join("")) > bytes) uit.pop();
+  return uit.join("");
+}
+// Bestandsnaam = eerste regel zonder tekens die Obsidian of iOS niet toestaan.
 export function schoneNaam(s) {
-  let naam = s.replace(/^#+\s*/, "").replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim();
-  const bytes = new TextEncoder();
-  while (bytes.encode(naam).length > 200) naam = [...naam].slice(0, -1).join("").trim();
-  return naam;
+  const naam = s.replace(/^#+\s*/, "").replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim();
+  return kapAf(naam, Infinity, NAAM_BYTES).trim();
+}
+// De eerste regel wordt titel én bestandsnaam. Is die te lang (een ingesproken stuk zonder regeleinde), dan komt er een
+// ingekorte titel boven, tot een heel woord en met "…", en staat de hele tekst eronder. Er valt dus niets weg.
+const TITEL_TEKENS = 100;
+export function metKorteTitel(tekst) {
+  const eerste = tekst.split("\n", 1)[0].trimEnd();
+  if (kapAf(eerste, TITEL_TEKENS, NAAM_BYTES) === eerste) return tekst;
+  let titel = kapAf(eerste, TITEL_TEKENS - 1, NAAM_BYTES - telBytes("…"));
+  const heelWoord = titel.search(/\s\S*$/);
+  // Eén lang woord, zoals een link: gewoon afkappen.
+  if (/\S/.test(eerste[titel.length]) && heelWoord > titel.length / 2) titel = titel.slice(0, heelWoord);
+  return `${titel.replace(/[\s.,;:!?-]+$/, "")}…\n${tekst}`;
 }
 
 // Opsommingsteken aan het begin van een regel weg; dagnotitie en boeken zetten er zelf "- " voor.
@@ -34,12 +53,12 @@ export function maakOpdracht(actie, tekst, nu = new Date()) {
   switch (actie.soort) {
     case "template":
       if (!actie.template) throw new Error(`"${actie.naam}" mist "template"`);
-      return { soort: "template", template: actie.template, tekst, extra: { ...actie.extra }, alsLeeg: { ...actie.alsLeeg }, nu };
+      return { soort: "template", template: actie.template, tekst: metKorteTitel(tekst), extra: { ...actie.extra }, alsLeeg: { ...actie.alsLeeg }, nu };
     case "dagnotitie":
       if (!actie.kop) throw new Error(`"${actie.naam}" mist "kop"`);
       return { soort: "dagnotitie", kop: actie.kop, regels: opsomming(tekst, `- ${tijd(nu)}: `), nu };
     case "notitie": {
-      const [eerste, ...rest] = tekst.split("\n");
+      const [eerste, ...rest] = metKorteTitel(tekst).split("\n");
       const naam = schoneNaam(eerste) || `Aantekening ${stempel(nu).replace(/[,:]/g, "")}`;
       const map = zonderSchuine(actie.map);
       const links = [].concat(actie.link || []).map((l) => `[[${l}]]`).join(" ");
