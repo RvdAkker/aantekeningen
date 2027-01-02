@@ -7,6 +7,7 @@ import {
 import { startBoodschappen, boodschappenOpen, sluitBoodschappen, zetOpBoodschappenlijst } from "./boodschappen.js";
 // Van notitie naar Obsidian: opdracht maken, en die als URI of rechtstreeks in de kluis (eigen bestand, zonder scherm).
 import { maakOpdracht, opdrachtAchteraan, uriVan, zetInKluis, zonderVragen, tijd, twee, stempel } from "./doorzetten.js";
+import { enterInLijst } from "./lijsten.js";
 
 // Aantekeningen — tijdelijke inbox die notities via Advanced URI doorzet naar Obsidian.
 // Alles blijft lokaal in deze browser (localStorage); er is bewust geen synchronisatie.
@@ -198,7 +199,8 @@ const extensies = [
   // Enter: eerst de lijst laten doorlopen (vervolgLijst), anders een gewone nieuwe regel zonder inspringen.
   // Op iPhone/iPad laat CodeMirror de Enter eerst gewoon gebeuren (dan werkt de autocorrectie) en roept
   // daarna deze toets aan; die vervangt dan het resultaat.
-  keymap.of([{ key: "Enter", run: (v) => vervolgLijst(v) || insertNewline(v), shift: insertNewline }]),
+  keymap.of([{ key: "Enter", run: (v) => enter(v, vervolgLijst(v) || insertNewline(v)), shift: (v) => enter(v, insertNewline(v)) }]),
+  EditorView.inputHandler.of((v, van, tot, tekst) => dubbeleEnter(v, tekst)),
   keymap.of([...standardKeymap, ...historyKeymap]),
   EditorView.lineWrapping,
   placeholder("Begin met typen…"),
@@ -433,6 +435,12 @@ function gesorteerdeBoeken() {
     .sort((a, b) => (plek.get(a.boek.pad) ?? Infinity) - (plek.get(b.boek.pad) ?? Infinity) || a.i - b.i)
     .map((x) => x.boek);
 }
+// De laatst aangemaakte podcasts, nieuwste eerst; die keuze maakt de notitie in de kluis. Alleen in het snelmenu.
+const AANTAL_PODCASTS = 3;
+function laatstePodcasts() {
+  const podcasts = leesJSON(SLEUTEL.leeslijst, null)?.podcasts;
+  return Array.isArray(podcasts) ? podcasts : [];
+}
 function verplaatsBoek(pad, stap) {
   const paden = gesorteerdeBoeken().map((b) => b.pad);
   const i = paden.indexOf(pad);
@@ -507,7 +515,8 @@ async function plakLeeslijst() {
     return toast("Op het klembord staat geen leeslijst");
   }
   const geldig = (i) => i && typeof i.naam === "string" && typeof i.pad === "string" && i.pad.endsWith(".md");
-  lijst = { aantekeningen: "leeslijst", bijgewerkt: String(lijst.bijgewerkt || ""), boeken: lijst.boeken.filter(geldig) };
+  lijst = { aantekeningen: "leeslijst", bijgewerkt: String(lijst.bijgewerkt || ""), boeken: lijst.boeken.filter(geldig),
+    podcasts: (Array.isArray(lijst.podcasts) ? lijst.podcasts : []).filter(geldig).slice(0, AANTAL_PODCASTS) };
   const bekend = new Set(gesorteerdeBoeken().map((b) => b.pad));
   const nieuw = bekend.size ? lijst.boeken.filter((b) => !bekend.has(b.pad)).length : 0;
   schrijf(SLEUTEL.leeslijst, lijst);
@@ -515,7 +524,7 @@ async function plakLeeslijst() {
   schrijf(SLEUTEL.boekvolgorde, gesorteerdeBoeken().map((b) => b.pad));
   renderLeeslijst();
   renderActies();
-  toast(`Lijst bijgewerkt: ${lijst.boeken.length} boeken${nieuw ? `, ${nieuw} nieuw onderaan` : ""}`);
+  toast(`Lijst bijgewerkt: ${lijst.boeken.length} boeken${nieuw ? `, ${nieuw} nieuw onderaan` : ""}${lijst.podcasts.length ? `, ${lijst.podcasts.length} podcasts` : ""}`);
 }
 
 // Het rechterpaneel toont de acties of de leeslijst.
@@ -678,12 +687,14 @@ function snelkeuze() {
   const k = leesJSON(SLEUTEL.snelmenu, []);
   return Array.isArray(k) ? k.filter((n) => typeof n === "string") : [];
 }
-// Verticaal vegen (of scrollen) over de balk wisselt tussen de rijen: acties (emoji), comedy (🎭) en boeken (📚).
+// Verticaal vegen (of scrollen) over de balk wisselt tussen de rijen: acties (emoji), comedy (🎭), boeken (📚)
+// en de laatste podcasts (🎙️).
 // Omhoog vegen (of omlaag scrollen) = de rij eronder, omlaag vegen = de rij erboven; na de laatste komt de eerste weer.
-// Een rij zonder knoppen (geen comedy-acties, geen boeken) wordt overgeslagen.
+// Een rij zonder knoppen (geen comedy-acties, boeken of podcasts) wordt overgeslagen.
 let snelModus = "acties";
 const comedyActies = () => instellingen.acties.filter((a) => a.groep === "Comedy");
-const snelModi = () => ["acties", ...(comedyActies().length ? ["comedy"] : []), ...(gesorteerdeBoeken().length ? ["boeken"] : [])];
+const snelModi = () => ["acties", ...(comedyActies().length ? ["comedy"] : []), ...(gesorteerdeBoeken().length ? ["boeken"] : []),
+  ...(laatstePodcasts().length ? ["podcasts"] : [])];
 function renderSnelmenu() {
   const gekozen = new Set(snelkeuze());
   const acties = instellingen.acties.filter((a) => gekozen.has(a.naam));
@@ -693,6 +704,9 @@ function renderSnelmenu() {
     el("button", { type: "button", onmousedown: (e) => e.preventDefault(), ...eigenschappen }, ...inhoud);
   const kop = (emoji) => el("span", { class: "snelkop", "aria-hidden": "true" }, emoji);
   const woordknop = (a) => knop({ class: "actie woord", title: a.naam, onclick: () => voerUit(a) }, el("span", { class: "tekst" }, a.naam));
+  // Boek of podcast: de notitie komt achteraan die notitie in de kluis.
+  const toevoegknop = (soort) => (i) => knop({ class: `actie ${soort}`, title: `Toevoegen aan ${i.naam}`, onclick: () => voegToeAan(i) },
+    el("span", { class: "tekst" }, i.naam));
   const inhoud = {
     acties: () => [
       knop({ class: "actie", title: "Op de boodschappenlijst", "aria-label": "Op de boodschappenlijst", onclick: naarBoodschappen },
@@ -701,9 +715,8 @@ function renderSnelmenu() {
         : knop({ class: "actie", title: a.naam, "aria-label": a.naam, onclick: () => voerUit(a) },
             el("span", { class: "ico" }, a.icoon || "•")))],
     comedy: () => [kop("🎭"), ...comedyActies().map(woordknop)],
-    boeken: () => [kop("📚"), ...gesorteerdeBoeken().map((b) =>
-      knop({ class: "actie boek", title: `Toevoegen aan ${b.naam}`, onclick: () => voegToeAan(b) },
-        el("span", { class: "tekst" }, b.naam)))],
+    boeken: () => [kop("📚"), ...gesorteerdeBoeken().map(toevoegknop("boek"))],
+    podcasts: () => [kop("🎙️"), ...laatstePodcasts().map(toevoegknop("boek podcast"))],
   };
   const balk = $("#snelmenu");
   balk.replaceChildren(...inhoud[snelModus]());
@@ -994,7 +1007,6 @@ if (echteApp) {
 // Na Enter op een regel met "- ", "* ", "+ ", "• ", "1. " of "1) " (ook met "[ ] ") komt hetzelfde
 // teken of het volgende nummer op de nieuwe regel. Enter op een leeg item haalt het teken weg.
 // Dit is de Enter-toets van CodeMirror (zie extensies); op iOS komt die ná de gewone Enter, zodat autocorrectie werkt.
-const LIJSTREGEL = /^(\s*)(?:([-*+•])|(\d+)([.)]))(\s+)(\[[ xX]\]\s+)?(.*)$/;
 // Eén wijziging = één stap voor ongedaan maken (⌘Z). De selectie daarna telt in de nieuwe tekst.
 function zetTekstIn(van, tot, tekst, selVan = van + tekst.length, selTot = selVan) {
   view.dispatch({
@@ -1031,19 +1043,41 @@ function wisselOpmaak(teken) {
   }
 }
 // Geeft true als de Enter hiermee is afgehandeld; anders volgt een gewone nieuwe regel.
+// Staat er een genummerde lijst onder, dan schuiven die nummers in dezelfde stap mee (lijsten.js).
 function vervolgLijst(v) {
-  const { state } = v;
-  const sel = state.selection.main;
-  if (!sel.empty || state.selection.ranges.length > 1) return false;
-  const regel = state.doc.lineAt(sel.head);
-  const m = state.sliceDoc(regel.from, sel.head).match(LIJSTREGEL);
-  if (!m) return false;
-  const [, inspring, teken, nummer, scheiding, spatie, vakje, rest] = m;
-  const naCursor = state.sliceDoc(sel.head, regel.to);
-  if (!rest.trim() && !naCursor.trim()) zetTekstIn(regel.from, sel.head, ""); // leeg item: lijst stoppen
-  else zetTekstIn(sel.head, sel.head, "\n" + inspring + (teken || `${Number(nummer) + 1}${scheiding}`) + spatie + (vakje ? "[ ] " : ""));
+  const { doc, selection } = v.state;
+  const sel = selection.main;
+  if (!sel.empty || selection.ranges.length > 1) return false;
+  const regel = doc.lineAt(sel.head);
+  const volgende = regel.number < doc.lines ? doc.sliceString(regel.to + 1).split("\n") : [];
+  const lijst = enterInLijst(doc.sliceString(regel.from, sel.head), doc.sliceString(sel.head, regel.to), volgende);
+  if (!lijst) return false;
+  const van = lijst.leeg ? regel.from : sel.head;
+  v.dispatch({
+    changes: [
+      { from: van, to: sel.head, insert: lijst.erbij },
+      ...lijst.nummers.map((n) => {
+        const begin = doc.line(regel.number + 1 + n.regel).from;
+        return { from: begin + n.van, to: begin + n.tot, insert: n.tekst };
+      }),
+    ],
+    selection: { anchor: van + lijst.erbij.length },
+    scrollIntoView: true,
+    userEvent: "input",
+  });
   return true;
 }
+// Op iPhone/iPad wacht CodeMirror hooguit 50 ms op de Enter van iOS zelf en voert dan de Enter-toets hierboven uit. Is iOS
+// trager (autocorrectie, drukke telefoon), dan komt zijn regeleinde er daarna nog bij: een leeg opsommingsteken met de
+// cursor een regel te laag. Dat tweede regeleinde van dezelfde Enter telt niet; een echte volgende Enter komt altijd
+// eerst als toets binnen en niet hier.
+let laatsteEnter = { doc: null, t: 0 };
+function enter(v, gedaan) {
+  laatsteEnter = { doc: v.state.doc, t: Date.now() };
+  return gedaan;
+}
+const dubbeleEnter = (v, tekst) =>
+  tekst.includes("\n") && !tekst.trim() && v.state.doc === laatsteEnter.doc && Date.now() - laatsteEnter.t < 1000;
 
 // ── Gebeurtenissen ─────────────────────────────────────────────
 $("#btnLijst").addEventListener("click", () => wisselPaneel("lijst"));
